@@ -1,6 +1,7 @@
 import bcrypt from 'bcryptjs';
 import fs from 'node:fs';
 import path from 'node:path';
+import { initDatabase, isDbEnabled, loadStoreState, saveStoreState } from './db.js';
 import type {
   BlockedUser,
   Contact,
@@ -54,6 +55,8 @@ class InMemoryStore {
   starTransactions: StarTransaction[] = [];
 
   private nextIds: Record<string, number> = {};
+  private initialized = false;
+  private flushTimer: NodeJS.Timeout | null = null;
 
   nextId(table: string): number {
     this.nextIds[table] = (this.nextIds[table] ?? 0) + 1;
@@ -62,6 +65,215 @@ class InMemoryStore {
 
   constructor() {
     this.seed();
+  }
+
+  async init(): Promise<void> {
+    if (this.initialized) return;
+    this.initialized = true;
+    this.ensureDemoMedia();
+    try {
+      const ok = await initDatabase();
+      if (ok) {
+        const existing = await loadStoreState();
+        if (existing) {
+          this.importSnapshot(existing);
+          console.log('[DB] Loaded persisted Messenger state from PostgreSQL.');
+        } else {
+          await saveStoreState(this.exportSnapshot());
+          console.log('[DB] Seeded initial Messenger state into PostgreSQL.');
+        }
+      }
+    } catch (err) {
+      console.error('[DB] PostgreSQL connection failed; continuing with in-memory store:', err);
+    }
+  }
+
+  scheduleFlush(): void {
+    if (!isDbEnabled()) return;
+    if (this.flushTimer) clearTimeout(this.flushTimer);
+    this.flushTimer = setTimeout(() => {
+      this.flushTimer = null;
+      void saveStoreState(this.exportSnapshot());
+    }, 150);
+  }
+
+  async flush(): Promise<void> {
+    if (!isDbEnabled()) return;
+    if (this.flushTimer) {
+      clearTimeout(this.flushTimer);
+      this.flushTimer = null;
+    }
+    await saveStoreState(this.exportSnapshot());
+  }
+
+  private toDate(v: unknown): Date {
+    if (v instanceof Date) return v;
+    if (typeof v === 'string' || typeof v === 'number') return new Date(v);
+    return new Date();
+  }
+
+  private toNullableDate(v: unknown): Date | null {
+    return v ? this.toDate(v) : null;
+  }
+
+  exportSnapshot(): Record<string, unknown> {
+    return {
+      nextIds: this.nextIds,
+      users: this.users,
+      privacySettings: this.privacySettings,
+      plans: this.plans,
+      subscriptions: this.subscriptions,
+      cryptoPayments: this.cryptoPayments,
+      settings: this.settings,
+      conversations: this.conversations,
+      participants: this.participants,
+      messages: this.messages,
+      attachments: this.attachments,
+      reactions: this.reactions,
+      gifts: this.gifts,
+      giftTransactions: this.giftTransactions,
+      stories: this.stories,
+      storyViews: this.storyViews,
+      contacts: this.contacts,
+      blockedUsers: this.blockedUsers,
+      otpCodes: this.otpCodes,
+      otpGatewayMessages: this.otpGatewayMessages,
+      notifications: this.notifications,
+      faqs: this.faqs,
+      starBalances: Array.from(this.starBalances.entries()),
+      starTransactions: this.starTransactions,
+    };
+  }
+
+  importSnapshot(data: Record<string, unknown>): void {
+    if (data.nextIds && typeof data.nextIds === 'object') {
+      this.nextIds = { ...(data.nextIds as Record<string, number>) };
+    }
+    if (Array.isArray(data.users)) {
+      this.users = (data.users as User[]).map((u) => ({
+        ...u,
+        lastSeenAt: this.toDate(u.lastSeenAt),
+        createdAt: this.toDate(u.createdAt),
+        updatedAt: this.toDate(u.updatedAt),
+      }));
+    }
+    if (Array.isArray(data.privacySettings)) this.privacySettings = data.privacySettings as UserPrivacySetting[];
+    if (Array.isArray(data.plans)) this.plans = data.plans as Plan[];
+    if (Array.isArray(data.subscriptions)) {
+      this.subscriptions = (data.subscriptions as Subscription[]).map((s) => ({
+        ...s,
+        startsAt: this.toDate(s.startsAt),
+        endsAt: this.toNullableDate(s.endsAt),
+      }));
+    }
+    if (Array.isArray(data.cryptoPayments)) {
+      this.cryptoPayments = (data.cryptoPayments as CryptoPayment[]).map((p) => ({
+        ...p,
+        paidAt: this.toNullableDate(p.paidAt),
+        createdAt: this.toDate(p.createdAt),
+      }));
+    }
+    if (Array.isArray(data.settings)) {
+      this.settings = (data.settings as Setting[]).map((s) => ({
+        ...s,
+        updatedAt: this.toDate(s.updatedAt),
+      }));
+    }
+    if (Array.isArray(data.conversations)) {
+      this.conversations = (data.conversations as Conversation[]).map((c) => ({
+        ...c,
+        createdAt: this.toDate(c.createdAt),
+        updatedAt: this.toDate(c.updatedAt),
+      }));
+    }
+    if (Array.isArray(data.participants)) {
+      this.participants = (data.participants as ConversationParticipant[]).map((p) => ({
+        ...p,
+        joinedAt: this.toDate(p.joinedAt),
+      }));
+    }
+    if (Array.isArray(data.messages)) {
+      this.messages = (data.messages as Message[]).map((m) => ({
+        ...m,
+        createdAt: this.toDate(m.createdAt),
+        updatedAt: this.toDate(m.updatedAt),
+      }));
+    }
+    if (Array.isArray(data.attachments)) this.attachments = data.attachments as MessageAttachment[];
+    if (Array.isArray(data.reactions)) {
+      this.reactions = (data.reactions as MessageReaction[]).map((r) => ({
+        ...r,
+        createdAt: this.toDate(r.createdAt),
+      }));
+    }
+    if (Array.isArray(data.gifts)) this.gifts = data.gifts as Gift[];
+    if (Array.isArray(data.giftTransactions)) {
+      this.giftTransactions = (data.giftTransactions as GiftTransaction[]).map((g) => ({
+        ...g,
+        createdAt: this.toDate(g.createdAt),
+      }));
+    }
+    if (Array.isArray(data.stories)) {
+      this.stories = (data.stories as Story[]).map((s) => ({
+        ...s,
+        expiresAt: this.toDate(s.expiresAt),
+        createdAt: this.toDate(s.createdAt),
+      }));
+    }
+    if (Array.isArray(data.storyViews)) {
+      this.storyViews = (data.storyViews as StoryView[]).map((v) => ({
+        ...v,
+        viewedAt: this.toDate(v.viewedAt),
+      }));
+    }
+    if (Array.isArray(data.contacts)) {
+      this.contacts = (data.contacts as Contact[]).map((c) => ({
+        ...c,
+        createdAt: this.toDate(c.createdAt),
+      }));
+    }
+    if (Array.isArray(data.blockedUsers)) {
+      this.blockedUsers = (data.blockedUsers as BlockedUser[]).map((b) => ({
+        ...b,
+        createdAt: this.toDate(b.createdAt),
+      }));
+    }
+    if (Array.isArray(data.otpCodes)) {
+      this.otpCodes = (data.otpCodes as OtpCode[]).map((o) => ({
+        ...o,
+        usedAt: this.toNullableDate(o.usedAt),
+        expiresAt: this.toDate(o.expiresAt),
+        createdAt: this.toDate(o.createdAt),
+      }));
+    }
+    if (Array.isArray(data.otpGatewayMessages)) {
+      this.otpGatewayMessages = (data.otpGatewayMessages as OtpGatewayMessage[]).map((g) => ({
+        ...g,
+        createdAt: this.toDate(g.createdAt),
+      }));
+    }
+    if (Array.isArray(data.notifications)) {
+      this.notifications = (data.notifications as NotificationItem[]).map((n) => ({
+        ...n,
+        readAt: this.toNullableDate(n.readAt),
+        createdAt: this.toDate(n.createdAt),
+      }));
+    }
+    if (Array.isArray(data.faqs)) {
+      this.faqs = (data.faqs as Faq[]).map((f) => ({
+        ...f,
+        createdAt: this.toDate(f.createdAt),
+      }));
+    }
+    if (Array.isArray(data.starBalances)) {
+      this.starBalances = new Map(data.starBalances as Array<[number, number]>);
+    }
+    if (Array.isArray(data.starTransactions)) {
+      this.starTransactions = (data.starTransactions as StarTransaction[]).map((t) => ({
+        ...t,
+        createdAt: this.toDate(t.createdAt),
+      }));
+    }
   }
 
   private ensureDemoMedia(): void {
