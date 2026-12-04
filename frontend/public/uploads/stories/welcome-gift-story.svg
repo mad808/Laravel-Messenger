@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 740">
+  <defs>
+    <linearGradient id="g2" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#312e81"/>
+      <stop offset="100%" stop-color="#ec4899"/>
+    </linearGradient>
+  </defs>
+  <rect width="420" height="740" fill="url(#g2)"/>
+  <text x="210" y="310" text-anchor="middle" font-size="72">🎉</text>
+  <text x="210" y="385" text-anchor="middle" fill="#ffffff" font-family="system-ui, sans-serif" font-size="26" font-weight="800">Real-Time Chats</text>
+  <text x="210" y="425" text-anchor="middle" fill="#fce7f3" font-family="system-ui, sans-serif" font-size="16">Photos · Videos · GIFs · Gifts</text>
+</svg>

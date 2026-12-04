@@ -1,0 +1,96 @@
+<%- include('../../partials/front-top', { sidebarPartial: '../front/contacts/sidebar', headerTitle: __('My Contacts'), searchPlaceholder: __('Search contacts...') }) %>
+
+<style>
+  .ct-head { display:flex; align-items:center; justify-content:space-between; gap:.5rem; padding:.25rem 1rem .6rem; font-size:.75rem; font-weight:700; letter-spacing:.05em; text-transform:uppercase; color:var(--bs-secondary-color); }
+  .ct-add { border:0; border-radius:999px; padding:.3rem .8rem; font-size:.75rem; font-weight:700; background:var(--bs-primary); color:#fff; }
+  .ct-row { display:flex; align-items:center; gap:.75rem; padding:.65rem 1rem; color:var(--bs-body-color); text-decoration:none; border-bottom:1px solid var(--bs-border-color); }
+  .ct-row:hover { background:var(--bs-tertiary-bg); }
+  .ct-row img { width:42px; height:42px; flex:none; border-radius:50%; object-fit:cover; }
+  .ct-page { max-width:960px; margin:0 auto; padding:1.5rem 1rem 2rem; }
+  .ct-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(280px, 1fr)); gap:1rem; }
+  .ct-card { display:flex; flex-direction:column; gap:.9rem; padding:1rem; border:1px solid var(--bs-border-color); border-radius:16px; background:var(--bs-body-bg); }
+  .ct-card img { width:56px; height:56px; flex:none; border-radius:50%; object-fit:cover; }
+</style>
+
+<div class="ct-page">
+  <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4">
+    <h2 class="fw-bold m-0 fs-4"><i class="bi bi-people-fill text-primary me-2"></i><%= __('Contact List') %></h2>
+    <button class="btn btn-primary rounded-pill px-3 fw-bold" data-bs-toggle="modal" data-bs-target="#addContactModal">
+      <i class="bi bi-person-plus me-1"></i><%= __('Add Contact') %>
+    </button>
+  </div>
+
+  <% if (contacts.length === 0) { %>
+    <div class="text-center py-5 border border-dashed rounded-4 text-body-secondary">
+      <i class="bi bi-person-x fs-1 d-block mb-2 opacity-50"></i>
+      <h5 class="fw-bold text-body"><%= __('No contacts yet') %></h5>
+      <p class="mb-0"><%= __('Add someone by their phone number to start.') %></p>
+    </div>
+  <% } else { %>
+    <div class="ct-grid">
+      <% for (const contact of contacts) {
+           const u = contact.contactUser;
+           const n = contact.nickname || u.name;
+      %>
+        <div class="ct-card" id="contact-<%= contact.id %>">
+          <div class="d-flex align-items-center gap-3">
+            <img src="<%= helpers.getUserAvatarUrl(user.id, u) %>" alt="<%= n %>">
+            <div class="min-w-0">
+              <div class="fw-bold text-truncate"><%= n %></div>
+              <% if (contact.nickname && contact.nickname !== u.name) { %>
+                <small class="text-body-secondary d-block text-truncate"><%= u.name %></small>
+              <% } %>
+              <small class="font-monospace text-body-secondary"><%= helpers.getDisplayPhone(user.id, u) %></small>
+            </div>
+          </div>
+          <div class="d-flex gap-2 mt-auto">
+            <form action="/conversations/create" method="POST" class="flex-grow-1 m-0">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <input type="hidden" name="user_id" value="<%= u.id %>">
+              <button type="submit" class="btn btn-outline-primary rounded-pill w-100 fw-semibold">
+                <i class="bi bi-chat-dots me-1"></i><%= __('Message') %>
+              </button>
+            </form>
+            <form action="/contacts/<%= contact.id %>/delete" method="POST" class="m-0">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <button type="submit" class="btn btn-outline-danger rounded-circle" style="width:38px;height:38px;padding:0;" title="<%= __('Delete') %>">
+                <i class="bi bi-trash"></i>
+              </button>
+            </form>
+          </div>
+        </div>
+      <% } %>
+    </div>
+  <% } %>
+</div>
+
+<div class="modal fade" id="addContactModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content border-0 shadow-lg" style="border-radius:16px;">
+      <div class="modal-header border-bottom-0 pb-0">
+        <h5 class="modal-title fw-bold"><i class="bi bi-person-plus text-primary me-2"></i><%= __('Add New Contact') %></h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <form action="/contacts" method="POST">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <div class="modal-body">
+          <div class="mb-3">
+            <label class="form-label fw-semibold"><%= __('Phone Number') %></label>
+            <input type="tel" name="phone" class="form-control" placeholder="+993 6X XXXXXX" required>
+            <small class="text-body-secondary"><%= __('Enter the phone number of the registered user.') %></small>
+          </div>
+          <div class="mb-1">
+            <label class="form-label fw-semibold"><%= __('Nickname (Optional)') %></label>
+            <input type="text" name="nickname" class="form-control" maxlength="50" placeholder="<%= __('e.g. Brother, Mom, Work') %>">
+          </div>
+        </div>
+        <div class="modal-footer border-top-0 pt-0">
+          <button type="button" class="btn btn-light rounded-pill" data-bs-dismiss="modal"><%= __('Cancel') %></button>
+          <button type="submit" class="btn btn-primary rounded-pill fw-bold px-4"><%= __('Add Contact') %></button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<%- include('../../partials/front-bottom') %>

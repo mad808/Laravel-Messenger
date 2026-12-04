@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 740">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0f172a"/>
+      <stop offset="50%" stop-color="#1e3a8a"/>
+      <stop offset="100%" stop-color="#0ea5e9"/>
+    </linearGradient>
+  </defs>
+  <rect width="420" height="740" fill="url(#bg)"/>
+  <circle cx="80" cy="110" r="3" fill="#fff" opacity="0.8">
+    <animate attributeName="cy" values="80;720" dur="6s" repeatCount="indefinite"/>
+  </circle>
+  <circle cx="210" cy="40" r="4" fill="#fff" opacity="0.7">
+    <animate attributeName="cy" values="20;720" dur="7s" repeatCount="indefinite"/>
+  </circle>
+  <circle cx="330" cy="150" r="2.5" fill="#fff" opacity="0.9">
+    <animate attributeName="cy" values="100;720" dur="5s" repeatCount="indefinite"/>
+  </circle>
+  <circle cx="145" cy="220" r="3.5" fill="#bae6fd" opacity="0.8">
+    <animate attributeName="cy" values="160;720" dur="8s" repeatCount="indefinite"/>
+  </circle>
+  <text x="210" y="310" text-anchor="middle" font-size="68">❄️</text>
+  <text x="210" y="385" text-anchor="middle" fill="#ffffff" font-family="system-ui, sans-serif" font-size="28" font-weight="800">Winter Vibes</text>
+  <text x="210" y="425" text-anchor="middle" fill="#e0f2fe" font-family="system-ui, sans-serif" font-size="16">Family Messenger · Live Stories</text>
+</svg>

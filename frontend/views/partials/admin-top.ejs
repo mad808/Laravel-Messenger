@@ -1,0 +1,180 @@
+<%
+  var _headerTitle = typeof headerTitle !== 'undefined' ? headerTitle : title;
+  var _avatar = helpers.getUserAvatarUrl(user.id, user);
+  var _isActive = function (prefix) { return currentPath === prefix || currentPath.startsWith(prefix + '/'); };
+%>
+<!DOCTYPE html>
+<html lang="<%= locale %>" data-bs-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="csrf-token" content="<%= csrfToken %>">
+  <meta name="theme-color" content="#0d6efd">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="<%= siteName %>">
+  <title><%= title %> - <%= siteName %> <%= __('Admin') %></title>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="<%= siteFavicon %>">
+  <link rel="icon" type="image/svg+xml" href="/icon.svg">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <script>document.documentElement.setAttribute('data-bs-theme', localStorage.getItem('theme') || 'light');</script>
+  <link rel="stylesheet" href="/assets/css/bootstrap.min.css">
+  <link rel="stylesheet" href="/assets/css/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="/assets/css/toastr.min.css">
+  <link rel="stylesheet" href="/assets/css/admin.css">
+  <style>
+    .adm-logo-img {
+      width: 36px; height: 36px; border-radius: 10px; object-fit: contain;
+      background: var(--bs-tertiary-bg); padding: 2px; border: 1px solid var(--bs-border-color);
+    }
+    .adm-stat-card {
+      border-radius: 14px; border: 1px solid var(--bs-border-color);
+      background: var(--bs-body-bg); transition: transform .15s ease, box-shadow .15s ease;
+    }
+    .adm-stat-card:hover { transform: translateY(-2px); box-shadow: 0 .5rem 1rem rgba(0,0,0,.06); }
+    .adm-stat-ico {
+      width: 44px; height: 44px; border-radius: 12px;
+      display: grid; place-items: center; font-size: 1.25rem;
+    }
+  </style>
+</head>
+<body>
+<div class="adm-shell">
+  <aside class="adm-sidebar" id="admSidebar" aria-label="Admin Navigation">
+    <div class="adm-brand">
+      <a href="/admin/dashboard" class="adm-brand-link text-truncate">
+        <% if (siteLogo) { %>
+          <img src="<%= siteLogo %>" alt="<%= siteName %>" class="adm-logo-img">
+        <% } else { %>
+          <span class="adm-logo"><i class="bi bi-shield-lock-fill"></i></span>
+        <% } %>
+        <span class="text-truncate"><%= siteName %></span>
+      </a>
+      <button type="button" class="adm-icon-btn d-lg-none" data-adm-close aria-label="Close menu">
+        <i class="bi bi-x-lg"></i>
+      </button>
+    </div>
+
+    <nav class="adm-nav">
+      <div class="adm-nav-title"><%= __('Overview') %></div>
+      <a href="/admin/dashboard" class="adm-link <%= _isActive('/admin/dashboard') ? 'active' : '' %>">
+        <i class="bi bi-speedometer2"></i><span><%= __('Dashboard') %></span>
+      </a>
+
+      <div class="adm-nav-title"><%= __('Management') %></div>
+      <a href="/admin/users" class="adm-link <%= _isActive('/admin/users') ? 'active' : '' %>">
+        <i class="bi bi-people"></i><span><%= __('Users') %></span>
+      </a>
+      <a href="/admin/conversations" class="adm-link <%= _isActive('/admin/conversations') ? 'active' : '' %>">
+        <i class="bi bi-chat-dots"></i><span><%= __('Conversations') %></span>
+      </a>
+      <a href="/admin/stories" class="adm-link <%= _isActive('/admin/stories') ? 'active' : '' %>">
+        <i class="bi bi-camera-reels"></i><span><%= __('Stories') %></span>
+      </a>
+      <a href="/admin/notifications" class="adm-link <%= _isActive('/admin/notifications') ? 'active' : '' %>">
+        <i class="bi bi-bell"></i><span><%= __('Notifications') %></span>
+      </a>
+      <a href="/admin/faqs" class="adm-link <%= _isActive('/admin/faqs') ? 'active' : '' %>">
+        <i class="bi bi-question-circle"></i><span><%= __('FAQs') %></span>
+      </a>
+
+      <div class="adm-nav-title"><%= __('Billing & Logs') %></div>
+      <a href="/admin/payments" class="adm-link <%= _isActive('/admin/payments') ? 'active' : '' %>">
+        <i class="bi bi-currency-bitcoin"></i><span><%= __('Payments') %></span>
+        <% if (pendingPaymentsCount > 0) { %>
+          <span class="badge rounded-pill text-bg-danger ms-auto"><%= pendingPaymentsCount %></span>
+        <% } %>
+      </a>
+      <a href="/admin/plans" class="adm-link <%= _isActive('/admin/plans') ? 'active' : '' %>">
+        <i class="bi bi-gem"></i><span><%= __('Plans') %></span>
+      </a>
+      <a href="/admin/otp-gateway" class="adm-link <%= _isActive('/admin/otp-gateway') ? 'active' : '' %>">
+        <i class="bi bi-hdd-network"></i><span><%= __('OTP Gateway') %></span>
+      </a>
+
+      <div class="adm-nav-title"><%= __('System') %></div>
+      <a href="/admin/settings" class="adm-link <%= _isActive('/admin/settings') ? 'active' : '' %>">
+        <i class="bi bi-sliders"></i><span><%= __('Settings') %></span>
+      </a>
+    </nav>
+
+    <div class="adm-side-foot">
+      <a href="/" class="btn btn-outline-primary btn-sm w-100 rounded-pill mb-2">
+        <i class="bi bi-arrow-left me-1"></i><%= __('Back to Messenger') %>
+      </a>
+      <div class="text-center small text-body-secondary">
+        <i class="bi bi-github me-1"></i><%= __('Built by') %>
+        <a href="<%= authorGithub %>" target="_blank" rel="noopener noreferrer" class="text-decoration-none fw-semibold"><%= authorName %></a>
+      </div>
+    </div>
+  </aside>
+
+  <div class="adm-backdrop" id="admBackdrop"></div>
+
+  <div class="adm-main">
+    <header class="adm-topbar">
+      <div class="d-flex align-items-center gap-2 min-w-0">
+        <button type="button" class="adm-icon-btn d-lg-none" data-adm-open aria-label="Open menu">
+          <i class="bi bi-list fs-4"></i>
+        </button>
+        <h1 class="adm-title text-truncate"><%= _headerTitle %></h1>
+      </div>
+
+      <div class="d-flex align-items-center gap-2">
+        <% if (snowActive) { %>
+          <span class="badge rounded-pill text-bg-info bg-opacity-25 text-info-emphasis d-none d-sm-inline-flex align-items-center gap-1">
+            ❄️ <span><%= __('Snow Effect') %></span>
+          </span>
+        <% } %>
+
+        <div class="dropdown">
+          <button type="button" class="adm-icon-btn" data-bs-toggle="dropdown" aria-label="Language">
+            <i class="bi bi-globe2"></i>
+          </button>
+          <ul class="dropdown-menu dropdown-menu-end shadow border-0">
+            <li><a class="dropdown-item <%= locale === 'en' ? 'active' : '' %>" href="/language/en">🇬🇧 English</a></li>
+            <li><a class="dropdown-item <%= locale === 'tk' ? 'active' : '' %>" href="/language/tk">🇹🇲 Türkmençe</a></li>
+            <li><a class="dropdown-item <%= locale === 'ru' ? 'active' : '' %>" href="/language/ru">🇷🇺 Русский</a></li>
+          </ul>
+        </div>
+
+        <button type="button" class="adm-icon-btn" id="theme-toggle" aria-label="Toggle theme">
+          <i class="bi bi-moon-fill" id="theme-icon"></i>
+        </button>
+
+        <div class="dropdown">
+          <button type="button" class="adm-user" data-bs-toggle="dropdown">
+            <img src="<%= _avatar %>" alt="<%= user.name %>">
+            <span class="text-truncate d-none d-sm-inline"><%= user.name %></span>
+            <i class="bi bi-chevron-down small opacity-50"></i>
+          </button>
+          <ul class="dropdown-menu dropdown-menu-end shadow border-0">
+            <li><a class="dropdown-item" href="/profile"><i class="bi bi-person me-2"></i><%= __('Profile') %></a></li>
+            <li><a class="dropdown-item" href="/"><i class="bi bi-chat-dots me-2"></i><%= __('Messenger') %></a></li>
+            <li><hr class="dropdown-divider"></li>
+            <li>
+              <form action="/logout" method="POST">
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                <button type="submit" class="dropdown-item text-danger"><i class="bi bi-box-arrow-right me-2"></i><%= __('Logout') %></button>
+              </form>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </header>
+
+    <div class="adm-content">
+      <% if (flash?.success) { %>
+        <div class="alert alert-success alert-dismissible fade show rounded-3 border-0 shadow-sm mb-3" role="alert">
+          <i class="bi bi-check-circle-fill me-2"></i><%= flash.success %>
+          <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+      <% } %>
+      <% if (flash?.error) { %>
+        <div class="alert alert-danger alert-dismissible fade show rounded-3 border-0 shadow-sm mb-3" role="alert">
+          <i class="bi bi-exclamation-triangle-fill me-2"></i><%= flash.error %>
+          <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+      <% } %>

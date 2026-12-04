@@ -1,0 +1,68 @@
+<%- include('../../partials/admin-top') %>
+
+<div class="row g-4">
+  <div class="col-lg-5">
+    <div class="card shadow-sm">
+      <div class="card-header bg-transparent fw-bold"><i class="bi bi-megaphone me-2 text-primary"></i><%= __('Send Notification') %></div>
+      <div class="card-body">
+        <form action="/admin/notifications/send" method="POST">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+
+          <div class="mb-3">
+            <label class="form-label small fw-semibold"><%= __('Recipient') %></label>
+            <select name="target" id="notifTargetSelect" class="form-select" onchange="document.getElementById('singleUserWrap').classList.toggle('d-none', this.value !== 'single')">
+              <option value="all"><%= __('All Users') %></option>
+              <option value="single"><%= __('Specific User') %></option>
+            </select>
+          </div>
+
+          <div class="mb-3 d-none" id="singleUserWrap">
+            <label class="form-label small fw-semibold"><%= __('Select User') %></label>
+            <select name="user_id" class="form-select">
+              <% for (const u of users) { %>
+                <option value="<%= u.id %>"><%= u.name %> (<%= u.phone %>)</option>
+              <% } %>
+            </select>
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label small fw-semibold"><%= __('Title') %></label>
+            <input type="text" name="title" class="form-control" maxlength="120" required>
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label small fw-semibold"><%= __('Message') %></label>
+            <textarea name="body" class="form-control" rows="4" maxlength="1000" required></textarea>
+          </div>
+
+          <button type="submit" class="btn btn-primary w-100 rounded-pill fw-semibold">
+            <i class="bi bi-send-fill me-1"></i><%= __('Send Notification') %>
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-7">
+    <div class="card shadow-sm">
+      <div class="card-header bg-transparent fw-bold"><%= __('Recent Sent Notifications') %></div>
+      <div class="list-group list-group-flush">
+        <% for (const n of history) { %>
+          <div class="list-group-item py-3">
+            <div class="d-flex justify-content-between">
+              <strong class="small"><%= n.title %></strong>
+              <small class="text-body-secondary"><%= helpers.diffForHumans(n.createdAt) %></small>
+            </div>
+            <div class="small text-body-secondary mt-1"><%= n.body %></div>
+            <div class="mt-1"><span class="badge text-bg-light border text-body-secondary"><%= n.user ? n.user.name : 'User #' + n.userId %></span></div>
+          </div>
+        <% } %>
+        <% if (history.length === 0) { %>
+          <div class="p-4 text-center text-body-secondary small"><%= __('No notifications sent yet.') %></div>
+        <% } %>
+      </div>
+    </div>
+  </div>
+</div>
+
+<%- include('../../partials/admin-bottom') %>

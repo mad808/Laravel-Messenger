@@ -1,0 +1,11 @@
+<div class="mb-3">
+  <label class="form-label small fw-medium"><%= __('Security Captcha') %></label>
+  <div class="captcha-box mb-2">
+    <img src="/captcha.svg?t=<%= Date.now() %>" alt="Captcha" class="captcha-img flex-shrink-0">
+    <button type="button" class="btn btn-outline-secondary btn-sm" data-refresh-captcha title="<%= __('Refresh captcha') %>">
+      <i class="bi bi-arrow-clockwise"></i>
+    </button>
+    <input type="text" name="captcha" class="form-control" inputmode="numeric" autocomplete="off"
+           placeholder="<%= __('Enter captcha answer') %>" required>
+  </div>
+</div>

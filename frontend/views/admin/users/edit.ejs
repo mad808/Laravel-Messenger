@@ -1,0 +1,47 @@
+<%- include('../../partials/admin-top') %>
+
+<div class="mb-3">
+  <a href="/admin/users/<%= target.id %>" class="btn btn-sm btn-outline-secondary rounded-pill">
+    <i class="bi bi-arrow-left me-1"></i><%= __('Back') %>
+  </a>
+</div>
+
+<div class="card shadow-sm" style="max-width: 640px;">
+  <div class="card-header bg-transparent fw-bold"><%= __('Edit User Details') %> — <%= target.name %></div>
+  <div class="card-body">
+    <form action="/admin/users/<%= target.id %>/update" method="POST">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+
+      <div class="mb-3">
+        <label class="form-label small fw-semibold"><%= __('Full Name') %></label>
+        <input type="text" name="name" class="form-control" value="<%= target.name %>" required>
+      </div>
+
+      <div class="mb-3">
+        <label class="form-label small fw-semibold"><%= __('Phone Number') %></label>
+        <input type="text" name="phone" class="form-control" value="<%= target.phone %>" required>
+      </div>
+
+      <div class="mb-3">
+        <label class="form-label small fw-semibold"><%= __('Username') %></label>
+        <input type="text" name="username" class="form-control" value="<%= target.username || '' %>" placeholder="username">
+      </div>
+
+      <div class="mb-3">
+        <label class="form-label small fw-semibold"><%= __('Email') %></label>
+        <input type="email" name="email" class="form-control" value="<%= target.email || '' %>">
+      </div>
+
+      <div class="mb-4">
+        <label class="form-label small fw-semibold"><%= __('New Password (leave blank to keep current)') %></label>
+        <input type="password" name="password" class="form-control" minlength="6" autocomplete="new-password">
+      </div>
+
+      <button type="submit" class="btn btn-primary rounded-pill px-4 fw-semibold">
+        <i class="bi bi-check-lg me-1"></i><%= __('Save Changes') %>
+      </button>
+    </form>
+  </div>
+</div>
+
+<%- include('../../partials/admin-bottom') %>

@@ -1,0 +1,116 @@
+<%- include('../../partials/admin-top') %>
+
+<div class="mb-3 d-flex justify-content-between align-items-center">
+  <a href="/admin/users" class="btn btn-sm btn-outline-secondary rounded-pill">
+    <i class="bi bi-arrow-left me-1"></i><%= __('Back to Users') %>
+  </a>
+  <div class="d-flex gap-2">
+    <a href="/admin/users/<%= target.id %>/edit" class="btn btn-sm btn-primary rounded-pill">
+      <i class="bi bi-pencil me-1"></i><%= __('Edit User') %>
+    </a>
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-5">
+    <div class="card shadow-sm mb-4">
+      <div class="card-body text-center p-4">
+        <img src="<%= helpers.getUserAvatarUrl(user.id, target) %>" class="rounded-circle object-fit-cover border shadow-sm mb-3" width="96" height="96" alt="">
+        <h5 class="fw-bold mb-1"><%= target.name %></h5>
+        <div class="text-body-secondary small mb-2"><%= target.username ? '@' + target.username : '—' %> • <%= target.phone %></div>
+        <div class="d-flex justify-content-center gap-2 mb-3">
+          <span class="badge text-bg-<%= target.role === 'admin' ? 'danger' : (target.role === 'moderator' ? 'info' : 'secondary') %> text-uppercase"><%= target.role %></span>
+          <span class="badge text-bg-warning text-uppercase"><%= sub ? sub.plan.name : target.plan %></span>
+          <span class="badge text-bg-light border text-body"><i class="bi bi-stars text-warning me-1"></i><%= stars %> <%= __('Stars') %></span>
+        </div>
+        <% if (target.bio) { %>
+          <p class="small text-body-secondary mb-3"><%= target.bio %></p>
+        <% } %>
+        <% if (target.id !== user.id) { %>
+          <form action="/admin/users/<%= target.id %>/block" method="POST">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <button type="submit" class="btn btn-sm btn-outline-<%= target.isBlocked ? 'success' : 'warning' %> rounded-pill">
+              <i class="bi bi-<%= target.isBlocked ? 'unlock' : 'slash-circle' %> me-1"></i>
+              <%= target.isBlocked ? __('Unblock User') : __('Block User') %>
+            </button>
+          </form>
+        <% } %>
+      </div>
+    </div>
+
+    <% if (user.role === 'admin') { %>
+      <div class="card shadow-sm">
+        <div class="card-header bg-transparent fw-bold"><i class="bi bi-gem me-2 text-warning"></i><%= __('Grant Plan & Stars') %></div>
+        <div class="card-body">
+          <form action="/admin/users/<%= target.id %>/grant" method="POST">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <div class="mb-3">
+              <label class="form-label small fw-semibold"><%= __('Subscription Plan') %></label>
+              <select name="plan" class="form-select">
+                <% for (const p of plans) { %>
+                  <option value="<%= p.slug %>" <%= target.plan === p.slug ? 'selected' : '' %>><%= p.name %> ($<%= Number(p.price).toFixed(2) %>)</option>
+                <% } %>
+              </select>
+            </div>
+            <div class="mb-3">
+              <label class="form-label small fw-semibold"><%= __('Add Stars') %></label>
+              <input type="number" name="add_stars" class="form-control" min="0" step="10" placeholder="0">
+            </div>
+            <button type="submit" class="btn btn-primary w-100 rounded-pill fw-semibold">
+              <i class="bi bi-check2-circle me-1"></i><%= __('Apply Changes') %>
+            </button>
+          </form>
+        </div>
+      </div>
+    <% } %>
+  </div>
+
+  <div class="col-lg-7">
+    <div class="card shadow-sm mb-4">
+      <div class="card-header bg-transparent fw-bold"><i class="bi bi-shield-check me-2 text-primary"></i><%= __('Privacy Settings') %></div>
+      <div class="card-body">
+        <div class="row g-2 small">
+          <div class="col-6"><%= __('Hide Profile Photo') %>: <strong><%= privacy.hideProfilePhoto ? 'Yes' : 'No' %></strong></div>
+          <div class="col-6"><%= __('Hide Last Seen') %>: <strong><%= privacy.hideLastSeen ? 'Yes' : 'No' %></strong></div>
+          <div class="col-6"><%= __('Hide Online Status') %>: <strong><%= privacy.hideOnlineStatus ? 'Yes' : 'No' %></strong></div>
+          <div class="col-6"><%= __('Hide Read Receipts') %>: <strong><%= privacy.hideReadReceipts ? 'Yes' : 'No' %></strong></div>
+          <div class="col-6"><%= __('Hide Phone Number') %>: <strong><%= privacy.hidePhoneNumber ? 'Yes' : 'No' %></strong></div>
+          <div class="col-6"><%= __('Hide Stories from Non-Contacts') %>: <strong><%= privacy.hideStoriesFromNonContacts ? 'Yes' : 'No' %></strong></div>
+          <div class="col-6"><%= __('Block Screenshots') %>: <strong><%= privacy.blockScreenshots ? 'Yes' : 'No' %></strong></div>
+          <div class="col-6"><%= __('Anonymous Mode') %>: <strong><%= privacy.anonymousMode ? 'Yes' : 'No' %></strong></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card shadow-sm">
+      <div class="card-header bg-transparent fw-bold"><i class="bi bi-receipt me-2 text-success"></i><%= __('Payment History') %></div>
+      <div class="table-responsive">
+        <table class="table table-sm mb-0">
+          <thead class="table-light">
+            <tr>
+              <th><%= __('Plan') %></th>
+              <th><%= __('Amount') %></th>
+              <th><%= __('Tx Hash') %></th>
+              <th><%= __('Status') %></th>
+            </tr>
+          </thead>
+          <tbody>
+            <% for (const p of payments) { %>
+              <tr>
+                <td class="small fw-semibold"><%= p.plan ? p.plan.name : '-' %></td>
+                <td class="small">$<%= Number(p.amount).toFixed(2) %> <%= p.currency %></td>
+                <td class="small text-truncate" style="max-width:160px;"><%= p.txHash %></td>
+                <td><span class="badge text-bg-<%= p.status === 'completed' ? 'success' : (p.status === 'pending' ? 'warning' : 'danger') %>"><%= p.status %></span></td>
+              </tr>
+            <% } %>
+            <% if (payments.length === 0) { %>
+              <tr><td colspan="4" class="text-center py-3 text-body-secondary small"><%= __('No payments found.') %></td></tr>
+            <% } %>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<%- include('../../partials/admin-bottom') %>

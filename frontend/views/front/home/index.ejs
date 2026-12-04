@@ -1,0 +1,223 @@
+<%- include('../../partials/front-top', { sidebarPartial: '../front/home/sidebar', headerTitle: __('Chats') }) %>
+
+<style>
+  .conv-head { display:flex; align-items:center; justify-content:space-between; gap:.5rem; padding:.25rem 1rem .6rem; font-size:.75rem; font-weight:700; letter-spacing:.05em; text-transform:uppercase; color:var(--bs-secondary-color); }
+  .conv-new { border:0; border-radius:999px; padding:.3rem .65rem; font-size:.75rem; font-weight:700; background:var(--bs-primary); color:#fff; }
+  .conv-new:hover { filter:brightness(1.08); }
+  .conv-item { display:flex; align-items:center; gap:.8rem; padding:.75rem 1rem; position:relative; color:var(--bs-body-color); text-decoration:none; border-bottom:1px solid var(--bs-border-color); transition:background-color .12s; }
+  .conv-item:hover { background:var(--bs-tertiary-bg); color:var(--bs-body-color); }
+  .conv-item.active { background:rgba(var(--bs-primary-rgb), .1); }
+  .conv-item.active::before { content:""; position:absolute; left:0; top:10px; bottom:10px; width:3px; border-radius:0 3px 3px 0; background:var(--bs-primary); }
+  .conv-av { position:relative; flex:none; width:50px; height:50px; }
+  .conv-av img { width:100%; height:100%; border-radius:50%; object-fit:cover; }
+  .conv-grp { position:absolute; right:-3px; bottom:-3px; width:20px; height:20px; display:grid; place-items:center; border-radius:50%; background:var(--bs-primary); color:#fff; font-size:.6rem; border:2px solid var(--bs-body-bg); }
+  .conv-title { font-weight:700; font-size:.95rem; }
+  .conv-time { flex:none; font-size:.72rem; color:var(--bs-secondary-color); }
+  .conv-preview { margin-top:2px; font-size:.84rem; color:var(--bs-secondary-color); }
+  .conv-you { color:var(--bs-primary); font-weight:600; margin-right:.2rem; }
+  .mob-chats { background:var(--bs-body-bg); min-height:100%; }
+  .mob-chats-bar { display:flex; align-items:center; justify-content:space-between; gap:.5rem; padding:.75rem 1rem; border-bottom:1px solid var(--bs-border-color); position:sticky; top:0; z-index:3; background:var(--bs-body-bg); }
+  .welcome { height:100%; min-height:360px; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:2rem 1.25rem; gap:.5rem; background-image:radial-gradient(rgba(var(--bs-emphasis-color-rgb), .06) 1.2px, transparent 1.2px); background-size:22px 22px; }
+  .welcome-ico { width:110px; height:110px; display:grid; place-items:center; border-radius:32px; margin-bottom:.75rem; background:linear-gradient(135deg, rgba(var(--bs-primary-rgb), .18), rgba(var(--bs-info-rgb), .12)); color:var(--bs-primary); font-size:3.2rem; overflow:hidden; }
+  .welcome-ico img { width:72px; height:72px; object-fit:contain; }
+  .welcome h2 { font-weight:800; margin:0; }
+  .welcome p { max-width:440px; margin:0 0 .75rem; color:var(--bs-secondary-color); }
+  .welcome-tips { display:flex; flex-wrap:wrap; justify-content:center; gap:.5rem; margin-top:1rem; }
+  .welcome-tips span { padding:.3rem .8rem; border-radius:999px; font-size:.8rem; color:var(--bs-secondary-color); background:var(--bs-body-bg); border:1px solid var(--bs-border-color); }
+  .nc-search { position:relative; }
+  .nc-search .bi-search { position:absolute; left:1rem; top:50%; translate:0 -50%; color:var(--bs-secondary-color); pointer-events:none; }
+  .nc-search input { padding-left:2.5rem; border-radius:999px; }
+  .nc-list { max-height:320px; overflow-y:auto; margin:.75rem -.25rem 0; padding:0 .25rem; }
+  .nc-user { display:flex; align-items:center; gap:.75rem; padding:.55rem .6rem; border-radius:12px; cursor:pointer; border:1.5px solid transparent; transition:background-color .12s, border-color .12s; }
+  .nc-user:hover { background:var(--bs-tertiary-bg); }
+  .nc-user input { position:absolute; opacity:0; pointer-events:none; }
+  .nc-user:has(input:checked) { background:rgba(var(--bs-primary-rgb), .1); border-color:var(--bs-primary); }
+  .nc-user img { width:42px; height:42px; flex:none; border-radius:50%; object-fit:cover; }
+  .nc-user .tick { margin-left:auto; color:var(--bs-primary); font-size:1.2rem; opacity:0; }
+  .nc-user:has(input:checked) .tick { opacity:1; }
+</style>
+
+<!-- Mobile Chat List -->
+<div class="mob-chats d-md-none">
+  <div class="mob-chats-bar">
+    <div class="d-flex align-items-center gap-2">
+      <span class="fw-bold"><%= __('Chats') %></span>
+      <span class="badge bg-body-tertiary text-body border rounded-pill"><%= conversations.length %></span>
+    </div>
+    <div class="d-flex align-items-center gap-2">
+      <a href="/stories" class="btn btn-sm btn-outline-secondary rounded-pill"><i class="bi bi-camera-reels"></i></a>
+      <button type="button" class="btn btn-sm btn-outline-primary rounded-pill" data-bs-toggle="modal" data-bs-target="#newGroupModal">
+        <i class="bi bi-people-fill"></i>
+      </button>
+      <button type="button" class="btn btn-sm btn-primary rounded-pill fw-semibold px-3" data-bs-toggle="modal" data-bs-target="#newChatModal">
+        <i class="bi bi-plus-lg me-1"></i><%= __('New Chat') %>
+      </button>
+    </div>
+  </div>
+  <% for (const c of conversations) {
+       const last = c.lastMessage;
+       const mine = last && last.userId === user.id;
+  %>
+    <a href="/conversations/<%= c.id %>" class="conv-item">
+      <div class="conv-av">
+        <img src="<%= c.avatarUrl %>" alt="<%= c.title %>" loading="lazy">
+        <% if (c.isGroup) { %><span class="conv-grp"><i class="bi bi-people-fill"></i></span>
+        <% } else if (c.otherOnline) { %><span class="online-dot"></span><% } %>
+      </div>
+      <div class="min-w-0 flex-grow-1">
+        <div class="d-flex justify-content-between align-items-baseline gap-2">
+          <span class="conv-title text-truncate"><%= c.title %></span>
+          <small class="conv-time"><%= helpers.formatListTime(last ? last.createdAt : c.updatedAt) %></small>
+        </div>
+        <div class="d-flex align-items-center justify-content-between gap-2">
+          <div class="conv-preview text-truncate">
+            <% if (!last) { %><span class="fst-italic"><%= __('No messages yet') %></span>
+            <% } else if (last.isDeleted) { %><i class="bi bi-slash-circle me-1"></i><span class="fst-italic"><%= __('This message was deleted') %></span>
+            <% } else { %><% if (mine) { %><span class="conv-you"><%= __('You') %>:</span><% } %><%= last.body ? last.body.slice(0, 40) : __('Attachment') %><% } %>
+          </div>
+          <% if (c.unreadCount > 0) { %><span class="badge rounded-pill bg-primary"><%= c.unreadCount %></span><% } %>
+        </div>
+      </div>
+    </a>
+  <% } %>
+</div>
+
+<!-- Desktop Welcome -->
+<div class="welcome d-none d-md-flex">
+  <div class="welcome-ico">
+    <% if (siteLogo) { %><img src="<%= siteLogo %>" alt="<%= siteName %>"><% } else { %><i class="bi bi-chat-dots-fill"></i><% } %>
+  </div>
+  <h2><%= siteName %></h2>
+  <p><%= __('Select a chat from the left menu to start messaging, or create a new one to connect with your family and friends.') %></p>
+  <div class="d-flex flex-wrap justify-content-center gap-2">
+    <button class="btn btn-primary rounded-pill px-4 py-2 fw-bold shadow-sm" data-bs-toggle="modal" data-bs-target="#newChatModal">
+      <i class="bi bi-plus-lg me-2"></i><%= __('New Chat') %>
+    </button>
+    <button class="btn btn-outline-primary rounded-pill px-4 py-2 fw-bold" data-bs-toggle="modal" data-bs-target="#newGroupModal">
+      <i class="bi bi-people-fill me-2"></i><%= __('New Group') %>
+    </button>
+    <a href="/stories" class="btn btn-outline-secondary rounded-pill px-4 py-2 fw-bold">
+      <i class="bi bi-camera-reels me-2"></i><%= __('View Stories') %>
+    </a>
+  </div>
+  <div class="welcome-tips">
+    <span><i class="bi bi-search me-1"></i><%= __('Search chats...') %> <kbd class="bg-body-secondary text-body">/</kbd></span>
+    <span><i class="bi bi-plus-circle me-1"></i><%= __('New Chat') %> <kbd class="bg-body-secondary text-body">N</kbd></span>
+  </div>
+</div>
+
+<!-- New Private Chat Modal -->
+<div class="modal fade" id="newChatModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content border-0 shadow">
+      <div class="modal-header border-bottom-0 pb-0">
+        <h5 class="modal-title fw-bold"><i class="bi bi-chat-dots text-primary me-2"></i><%= __('Start New Chat') %></h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <form action="/conversations/create" method="POST" id="newChatForm">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <div class="modal-body pt-2">
+          <div class="nc-search">
+            <i class="bi bi-search"></i>
+            <input type="search" id="ncSearch" class="form-control" autocomplete="off" placeholder="<%= __('Choose a user to chat with...') %>">
+          </div>
+          <div class="nc-list">
+            <% if (contactUsers.length === 0) { %>
+              <div class="text-center py-4 text-body-secondary">
+                <i class="bi bi-person-x fs-3 d-block mb-1 opacity-50"></i>
+                <p class="small mb-2"><%= __('Your contact list is empty. Add someone first.') %></p>
+                <a href="/contacts" class="btn btn-primary btn-sm rounded-pill"><i class="bi bi-person-plus me-1"></i><%= __('Add Contact') %></a>
+              </div>
+            <% } else { %>
+              <% for (const u of contactUsers) { %>
+                <label class="nc-user" data-nc-item data-existing="<%= existingPrivate[u.id] || '' %>" data-text="<%= (u.name + ' ' + (u.username || '') + ' ' + u.phone).toLowerCase() %>">
+                  <input type="radio" name="user_id" value="<%= u.id %>" required>
+                  <img src="<%= helpers.getUserAvatarUrl(user.id, u) %>" alt="">
+                  <div class="min-w-0">
+                    <div class="fw-semibold text-truncate"><%= u.name %></div>
+                    <small class="text-body-secondary d-block text-truncate"><%= u.username ? '@' + u.username + ' · ' : '' %><%= helpers.maskPhone(u.phone) %></small>
+                  </div>
+                  <% if (existingPrivate[u.id]) { %>
+                    <span class="badge text-bg-secondary rounded-pill ms-auto"><%= __('Chat exists') %></span>
+                  <% } else { %>
+                    <i class="bi bi-check-circle-fill tick"></i>
+                  <% } %>
+                </label>
+              <% } %>
+            <% } %>
+          </div>
+        </div>
+        <div class="modal-footer border-top-0 pt-0">
+          <button type="button" class="btn btn-light rounded-pill" data-bs-dismiss="modal"><%= __('Cancel') %></button>
+          <button type="submit" class="btn btn-primary rounded-pill fw-bold px-4" id="ncSubmit" disabled><%= __('Start Chat') %></button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- New Group Chat Modal -->
+<div class="modal fade" id="newGroupModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content border-0 shadow">
+      <div class="modal-header border-bottom-0 pb-0">
+        <h5 class="modal-title fw-bold"><i class="bi bi-people-fill text-primary me-2"></i><%= __('New Group') %></h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <form action="/conversations/create" method="POST">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <input type="hidden" name="type" value="group">
+        <div class="modal-body pt-2">
+          <div class="mb-3">
+            <label class="form-label small fw-semibold"><%= __('Group Name') %></label>
+            <input type="text" name="title" class="form-control" placeholder="e.g. Family Chat" maxlength="80" required>
+          </div>
+          <label class="form-label small fw-semibold"><%= __('Select Members') %></label>
+          <div class="nc-list">
+            <% for (const u of contactUsers) { %>
+              <label class="nc-user">
+                <input type="checkbox" name="member_ids" value="<%= u.id %>">
+                <img src="<%= helpers.getUserAvatarUrl(user.id, u) %>" alt="">
+                <div class="min-w-0">
+                  <div class="fw-semibold text-truncate"><%= u.name %></div>
+                  <small class="text-body-secondary"><%= helpers.maskPhone(u.phone) %></small>
+                </div>
+                <i class="bi bi-check-circle-fill tick"></i>
+              </label>
+            <% } %>
+          </div>
+        </div>
+        <div class="modal-footer border-top-0 pt-0">
+          <button type="button" class="btn btn-light rounded-pill" data-bs-dismiss="modal"><%= __('Cancel') %></button>
+          <button type="submit" class="btn btn-primary rounded-pill fw-bold px-4"><%= __('Create Group') %></button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  var form = document.getElementById('newChatForm');
+  var submit = document.getElementById('ncSubmit');
+  var search = document.getElementById('ncSearch');
+  var items = document.querySelectorAll('[data-nc-item]');
+  if (search) {
+    search.addEventListener('input', function () {
+      var q = search.value.trim().toLowerCase();
+      items.forEach(function (el) { el.classList.toggle('d-none', !(!q || el.dataset.text.includes(q))); });
+    });
+  }
+  if (form) {
+    form.addEventListener('change', function () { submit.disabled = !form.querySelector('input[name="user_id"]:checked'); });
+    form.addEventListener('submit', function (e) {
+      var checked = form.querySelector('input[name="user_id"]:checked');
+      if (!checked) { e.preventDefault(); return; }
+      var url = checked.closest('[data-nc-item]').dataset.existing;
+      if (url) { e.preventDefault(); location.href = url; }
+    });
+  }
+})();
+</script>
+
+<%- include('../../partials/front-bottom') %>

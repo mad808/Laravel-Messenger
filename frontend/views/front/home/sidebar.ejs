@@ -1,0 +1,61 @@
+<div class="conv-head">
+  <span><%= __('Chats') %> <span class="badge text-bg-secondary rounded-pill ms-1"><%= conversations.length %></span></span>
+  <div class="d-flex gap-1">
+    <button type="button" class="conv-new" data-bs-toggle="modal" data-bs-target="#newChatModal" title="<%= __('New Chat') %>">
+      <i class="bi bi-plus-lg"></i>
+    </button>
+    <button type="button" class="conv-new bg-secondary" data-bs-toggle="modal" data-bs-target="#newGroupModal" title="<%= __('New Group') %>">
+      <i class="bi bi-people-fill"></i>
+    </button>
+  </div>
+</div>
+
+<% if (conversations.length === 0) { %>
+  <div class="sb-empty">
+    <div class="sb-empty-icon"><i class="bi bi-chat-square-dots"></i></div>
+    <h6 class="fw-bold mb-1"><%= __('No chats yet') %></h6>
+    <p class="small text-body-secondary mb-3"><%= __('Start a new conversation to see it here.') %></p>
+    <button class="btn btn-primary btn-sm rounded-pill px-3" data-bs-toggle="modal" data-bs-target="#newChatModal">
+      <i class="bi bi-plus-lg me-1"></i><%= __('New Chat') %>
+    </button>
+  </div>
+<% } else { %>
+  <% for (const c of conversations) {
+       const active = typeof activeConvId !== 'undefined' && activeConvId === c.id;
+       const last = c.lastMessage;
+       const mine = last && last.userId === user.id;
+  %>
+    <a href="/conversations/<%= c.id %>" class="conv-item <%= active ? 'active' : '' %>" data-search-item data-conv-id="<%= c.id %>">
+      <div class="conv-av">
+        <img src="<%= c.avatarUrl %>" alt="<%= c.title %>" loading="lazy">
+        <% if (c.isGroup) { %>
+          <span class="conv-grp" title="<%= __('Group Chat') %>"><i class="bi bi-people-fill"></i></span>
+        <% } else if (c.otherOnline) { %>
+          <span class="online-dot" data-presence-uid="<%= c.otherUser.id %>"></span>
+        <% } %>
+      </div>
+      <div class="min-w-0 flex-grow-1">
+        <div class="d-flex justify-content-between align-items-baseline gap-2">
+          <span class="conv-title text-truncate"><%= c.title %></span>
+          <small class="conv-time" data-conv-time><%= helpers.formatListTime(last ? last.createdAt : c.updatedAt) %></small>
+        </div>
+        <div class="d-flex align-items-center justify-content-between gap-2">
+          <div class="conv-preview text-truncate" data-conv-preview>
+            <% if (!last) { %>
+              <span class="fst-italic"><%= __('No messages yet') %></span>
+            <% } else if (last.isDeleted) { %>
+              <i class="bi bi-slash-circle me-1"></i><span class="fst-italic"><%= __('This message was deleted') %></span>
+            <% } else { %>
+              <% if (mine) { %><span class="conv-you"><%= __('You') %>:</span><% } %>
+              <% if (last.type !== 'text') { %><i class="bi bi-paperclip me-1"></i><% } %>
+              <%= last.body ? last.body.slice(0, 40) : __('Attachment') %>
+            <% } %>
+          </div>
+          <% if (c.unreadCount > 0 && !active) { %>
+            <span class="badge rounded-pill bg-primary" style="font-size:.68rem;" data-conv-unread><%= c.unreadCount %></span>
+          <% } %>
+        </div>
+      </div>
+    </a>
+  <% } %>
+<% } %>
