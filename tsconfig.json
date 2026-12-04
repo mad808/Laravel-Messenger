@@ -12,6 +12,6 @@
     "isolatedModules": true,
     "types": ["node"]
   },
-  "include": ["server.ts", "src/**/*.ts"],
+  "include": ["backend/**/*.ts"],
   "exclude": ["node_modules", "dist"]
 }

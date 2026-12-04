@@ -1,58 +1,52 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Family Messenger
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+Real-time Messenger & PWA built with **Node.js, Express, EJS, and WebSockets (`ws`)**.
 
-## About Laravel
+## Project Structure
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
-
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
-
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
-
-## Learning Laravel
-
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
-
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
-
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
-
-## Agentic Development
-
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
-
-```bash
-composer require laravel/boost --dev
-
-php artisan boost:install
+```
+messenger/
+├── backend/                  # Server logic, API/Web routes, WebSocket hub, security & i18n
+│   ├── server.ts             # Entry point (HTTP + /ws WebSocket server on port 3000)
+│   ├── store.ts              # In-memory seeded store & media bootstrap
+│   ├── security.ts           # Captcha, CSRF, rate-limiting, XSS-safe linkifier, snow season
+│   ├── helpers.ts            # Privacy-aware serialization, uploads, template helpers
+│   ├── middleware.ts         # Session, auth, admin & CSRF middleware
+│   ├── realtime.ts           # WebSocket presence & conversation broadcaster
+│   ├── i18n.ts               # Multi-language loader (en, ru, tk)
+│   ├── types.ts              # TypeScript interfaces
+│   ├── routes/
+│   │   ├── auth.ts           # 2-way Login (Password + OTP), Register, Password Reset, Captcha
+│   │   ├── front.ts          # Chats, Groups, Stories, Contacts, Profile, Subscriptions, FAQs
+│   │   └── admin.ts          # Dashboard, Users, Plans, Payments, Stories, Settings
+│   └── lang/                 # Translation JSON files (en.json, ru.json, tk.json)
+├── frontend/                 # Templates, static assets, PWA & uploads
+│   ├── views/                # EJS templates (auth, front, admin, partials, errors)
+│   └── public/               # Bootstrap 5 CSS/JS, snow.js, realtime.js, pwa.js, sw.js, icons
+├── package.json
+├── tsconfig.json
+└── .env.example
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+## Run Locally
 
-## Contributing
+```bash
+cp .env.example .env
+npm install
+npm run dev
+```
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+Open `http://localhost:3000`.
+- **Admin Login**: `+99362240774` / `241124@wedding`
+- **Dev OTP Code**: `111111` (when `APP_ENV=local` or `development`; production uses random 6-digit OTPs).
 
-## Code of Conduct
+## Run on Ubuntu Server (Nginx + PM2)
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+```bash
+npm install
+npm run build
+NODE_ENV=production APP_ENV=production PORT=3000 SESSION_SECRET="your-long-secret" pm2 start npx --name messenger -- tsx backend/server.ts
+pm2 save
+```
 
-## Security Vulnerabilities
-
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
-
-## License
-
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+Proxy both HTTP and WebSocket (`/ws`) traffic in Nginx to `http://127.0.0.1:3000`.

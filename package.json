@@ -3,10 +3,10 @@
     "private": true,
     "type": "module",
     "scripts": {
-        "dev": "tsx server.ts",
+        "dev": "tsx backend/server.ts",
         "build": "tsc --noEmit",
         "lint": "tsc --noEmit",
-        "start": "tsx server.ts"
+        "start": "tsx backend/server.ts"
     },
     "dependencies": {
         "@types/bcryptjs": "^2.4.6",
