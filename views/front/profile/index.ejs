@@ -1,0 +1,183 @@
+<%- include('../../partials/front-top', { sidebarPartial: '../front/profile/sidebar', headerTitle: __('My Profile'), searchPlaceholder: __('Search settings...') }) %>
+
+<style>
+  .pf-side-user { display:flex; align-items:center; gap:.75rem; margin:0 1rem .75rem; padding:.75rem; border-radius:14px; background:var(--bs-tertiary-bg); }
+  .pf-side-user img { width:44px; height:44px; flex:none; border-radius:50%; object-fit:cover; }
+  .pf-tabs { display:grid; gap:2px; padding:0 .75rem; }
+  .pf-tabs a { display:flex; align-items:center; gap:.75rem; padding:.7rem .85rem; border-radius:12px; color:var(--bs-body-color); text-decoration:none; font-weight:500; }
+  .pf-tabs a:hover { background:var(--bs-tertiary-bg); }
+  .pf-tabs a.active { background:rgba(var(--bs-primary-rgb), .12); color:var(--bs-primary); font-weight:700; }
+  .pf-page { max-width:760px; margin:0 auto; padding:1.5rem 1rem 2.5rem; }
+  .pf-card { border:1px solid var(--bs-border-color); border-radius:18px; background:var(--bs-body-bg); overflow:hidden; }
+  .pf-head { padding:1.1rem 1.5rem; border-bottom:1px solid var(--bs-border-color); }
+  .pf-body { padding:1.5rem; }
+  .pf-foot { display:flex; justify-content:flex-end; padding:1rem 1.5rem; border-top:1px solid var(--bs-border-color); background:var(--bs-tertiary-bg); }
+  .pf-pane[hidden] { display:none; }
+  .pf-avatar { position:relative; display:inline-block; }
+  .pf-avatar img { width:112px; height:112px; border-radius:50%; object-fit:cover; border:4px solid var(--bs-body-bg); box-shadow:0 4px 14px rgba(0,0,0,.2); }
+  .pf-avatar label { position:absolute; right:2px; bottom:2px; width:36px; height:36px; display:grid; place-items:center; border-radius:50%; background:var(--bs-primary); color:#fff; cursor:pointer; }
+  .pf-row { display:flex; align-items:center; justify-content:space-between; gap:1rem; padding:.85rem 0; border-bottom:1px solid var(--bs-border-color); }
+  .pf-row:last-child { border-bottom:0; }
+  .pf-row.locked { opacity:.6; }
+  .pf-row .form-switch .form-check-input { width:2.5em; height:1.35em; }
+</style>
+
+<div class="pf-page">
+  <!-- 1. GENERAL -->
+  <section class="pf-pane" id="pane-general">
+    <div class="pf-card">
+      <div class="pf-head"><h5 class="fw-bold m-0"><i class="bi bi-person-circle text-primary me-2"></i><%= __('General Info') %></h5></div>
+      <form action="/profile/update?_csrf=<%= encodeURIComponent(csrfToken) %>" method="POST" enctype="multipart/form-data">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <div class="pf-body">
+          <div class="text-center mb-4">
+            <div class="pf-avatar">
+              <img src="<%= helpers.getUserAvatarUrl(user.id, user) %>" alt="<%= user.name %>" id="avatarPreview">
+              <input type="file" id="avatarInput" name="avatar" class="d-none" accept="image/jpeg,image/png,image/webp,image/gif">
+              <label for="avatarInput"><i class="bi bi-camera-fill"></i></label>
+            </div>
+            <p class="text-body-secondary small mt-2 mb-0"><%= __('Click the camera icon to change your profile photo.') %></p>
+          </div>
+          <div class="mb-3">
+            <label class="form-label fw-semibold"><%= __('Full Name') %></label>
+            <input type="text" name="name" value="<%= user.name %>" maxlength="80" class="form-control" required>
+          </div>
+          <div class="mb-3">
+            <label class="form-label fw-semibold"><%= __('Username') %></label>
+            <div class="input-group">
+              <span class="input-group-text">@</span>
+              <input type="text" name="username" value="<%= user.username || '' %>" maxlength="30" class="form-control" placeholder="username">
+            </div>
+          </div>
+          <div>
+            <label class="form-label fw-semibold"><%= __('Phone Number') %></label>
+            <input type="text" class="form-control" value="<%= user.phone %>" disabled readonly>
+            <small class="text-body-secondary"><%= __('Phone number cannot be changed.') %></small>
+          </div>
+        </div>
+        <div class="pf-foot">
+          <button type="submit" class="btn btn-primary rounded-pill px-4 fw-bold"><%= __('Save Changes') %></button>
+        </div>
+      </form>
+    </div>
+  </section>
+
+  <!-- 2. PRIVACY -->
+  <section class="pf-pane" id="pane-privacy" hidden>
+    <div class="pf-card">
+      <div class="pf-head"><h5 class="fw-bold m-0"><i class="bi bi-shield-lock text-primary me-2"></i><%= __('Privacy Settings') %></h5></div>
+      <form action="/profile/privacy" method="POST">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <div class="pf-body">
+          <% const rows = [
+            ['hide_last_seen', __('Hide Last Seen'), __('Hide your last seen time from others.'), privacy.hideLastSeen, true, null],
+            ['hide_online_status', __('Hide Online Status'), __('Hide your online status from others.'), privacy.hideOnlineStatus, true, null],
+            ['hide_read_receipts', __('Hide Read Receipts'), __("Don't send read receipts in chats."), privacy.hideReadReceipts, true, null],
+            ['hide_phone_number', __('Hide Phone Number'), __('Hide your phone number from your profile.'), privacy.hidePhoneNumber, true, null],
+            ['hide_stories_from_non_contacts', __('Hide Stories from Non-Contacts'), __('Only your contacts can view your stories.'), privacy.hideStoriesFromNonContacts, true, null],
+            ['hide_profile_photo', __('Hide Profile Photo'), __('Only your contacts can see your photo.'), privacy.hideProfilePhoto, plan.canHideProfile, 'PLUS'],
+            ['show_profile_music', __('Show Profile Music'), __('Display the music you are listening to on your profile.'), privacy.showProfileMusic, plan.canSetProfileMusic, 'PLUS'],
+            ['block_screenshots', __('Block Screenshots'), __('Prevent others from taking screenshots of your chats.'), privacy.blockScreenshots, plan.canBlockScreenshots, 'PRO'],
+            ['anonymous_mode', __('Anonymous Mode'), __('Send messages without revealing your identity.'), privacy.anonymousMode, plan.hasAnonymousMode, 'PRO'],
+          ]; %>
+          <% for (const [field, label, hint, checked, ok, tier] of rows) { %>
+            <div class="pf-row <%= ok ? '' : 'locked' %>">
+              <div class="min-w-0">
+                <h6 class="m-0 fw-semibold">
+                  <%= label %>
+                  <% if (tier) { %><span class="badge <%= tier === 'PRO' ? 'text-bg-warning' : 'text-bg-primary' %> ms-1"><%= tier %></span><% } %>
+                </h6>
+                <small class="text-body-secondary"><%= hint %></small>
+              </div>
+              <div class="form-check form-switch m-0">
+                <input class="form-check-input" type="checkbox" name="<%= field %>" value="1" <%= checked ? 'checked' : '' %> <%= ok ? '' : 'disabled' %>>
+              </div>
+            </div>
+          <% } %>
+        </div>
+        <div class="pf-foot">
+          <button type="submit" class="btn btn-primary rounded-pill px-4 fw-bold"><%= __('Save Privacy Settings') %></button>
+        </div>
+      </form>
+    </div>
+  </section>
+
+  <!-- 3. SECURITY -->
+  <section class="pf-pane" id="pane-security" hidden>
+    <div class="pf-card">
+      <div class="pf-head"><h5 class="fw-bold m-0"><i class="bi bi-key text-danger me-2"></i><%= __('Security') %></h5></div>
+      <form action="/profile/update?_csrf=<%= encodeURIComponent(csrfToken) %>" method="POST" enctype="multipart/form-data">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <input type="hidden" name="name" value="<%= user.name %>">
+        <input type="hidden" name="username" value="<%= user.username || '' %>">
+        <div class="pf-body">
+          <div class="mb-3">
+            <label class="form-label fw-semibold"><%= __('New Password') %></label>
+            <input type="password" name="password" minlength="6" class="form-control" required>
+          </div>
+          <div>
+            <label class="form-label fw-semibold"><%= __('Confirm New Password') %></label>
+            <input type="password" name="password_confirmation" minlength="6" class="form-control" required>
+          </div>
+        </div>
+        <div class="pf-foot">
+          <button type="submit" class="btn btn-danger rounded-pill px-4 fw-bold"><%= __('Update Password') %></button>
+        </div>
+      </form>
+    </div>
+  </section>
+
+  <!-- 4. STARS -->
+  <section class="pf-pane" id="pane-stars" hidden>
+    <div class="pf-card">
+      <div class="pf-head d-flex align-items-center justify-content-between">
+        <h5 class="fw-bold m-0"><i class="bi bi-stars text-warning me-2"></i><%= __('Stars History') %></h5>
+        <span class="badge text-bg-warning rounded-pill px-3 py-2"><%= starBalance %> <%= __('Stars') %></span>
+      </div>
+      <div class="pf-body p-0">
+        <% if (starHistory.length === 0) { %>
+          <div class="text-center py-4 text-body-secondary"><%= __('No recent activity to show.') %></div>
+        <% } else { %>
+          <ul class="list-group list-group-flush">
+            <% for (const st of starHistory) { %>
+              <li class="list-group-item d-flex justify-content-between align-items-center px-4 py-3">
+                <div>
+                  <div class="fw-semibold"><%= st.reason %></div>
+                  <small class="text-body-secondary"><%= helpers.diffForHumans(st.createdAt) %></small>
+                </div>
+                <span class="fw-bold <%= st.amount >= 0 ? 'text-success' : 'text-danger' %>"><%= st.amount >= 0 ? '+' + st.amount : st.amount %> ⭐</span>
+              </li>
+            <% } %>
+          </ul>
+        <% } %>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script>
+(function () {
+  var links = document.querySelectorAll('#pfTabs [data-tab]');
+  var panes = { general: 'pane-general', privacy: 'pane-privacy', security: 'pane-security', stars: 'pane-stars' };
+  function show(name) {
+    if (!panes[name]) name = 'general';
+    Object.keys(panes).forEach(function (k) { document.getElementById(panes[k]).hidden = k !== name; });
+    links.forEach(function (a) { a.classList.toggle('active', a.dataset.tab === name); });
+  }
+  links.forEach(function (a) {
+    a.addEventListener('click', function (e) {
+      e.preventDefault();
+      show(a.dataset.tab);
+      history.replaceState(null, '', '#' + a.dataset.tab);
+      if (window.closeSidebar) window.closeSidebar();
+    });
+  });
+  show(location.hash.slice(1));
+  var aIn = document.getElementById('avatarInput'), aImg = document.getElementById('avatarPreview');
+  if (aIn) aIn.addEventListener('change', function () {
+    if (aIn.files && aIn.files[0]) aImg.src = URL.createObjectURL(aIn.files[0]);
+  });
+})();
+</script>
+
+<%- include('../../partials/front-bottom') %>

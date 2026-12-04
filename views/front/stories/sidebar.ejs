@@ -1,0 +1,14 @@
+<div class="st-side-title"><%= __('My Stories') %></div>
+<% if (myStories.length === 0) { %>
+  <p class="small text-body-secondary fst-italic px-3"><%= __('No active stories.') %></p>
+<% } else { %>
+  <% myStories.forEach((my, idx) => { %>
+    <button type="button" class="st-side-row" data-open-group="<%= myGroupIndex %>" data-open-index="<%= idx %>">
+      <span class="st-side-ico"><i class="bi <%= my.type === 'video' ? 'bi-camera-reels-fill' : 'bi-image-fill' %>"></i></span>
+      <span class="min-w-0 text-start">
+        <span class="d-block fw-semibold small text-truncate"><%= my.caption || my.time %></span>
+        <small class="text-body-secondary"><i class="bi bi-hourglass-split me-1"></i><%= my.left %> · <i class="bi bi-eye me-1"></i><%= my.viewCount %></small>
+      </span>
+    </button>
+  <% }) %>
+<% } %>

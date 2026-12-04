@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="<%= locale %>" data-bs-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="csrf-token" content="<%= csrfToken %>">
+  <meta name="theme-color" content="#0d6efd">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="<%= siteName %>">
+  <title><%= title %> - <%= siteName %></title>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="<%= siteFavicon %>">
+  <link rel="icon" type="image/svg+xml" href="/icon.svg">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <script>document.documentElement.setAttribute('data-bs-theme', localStorage.getItem('theme') || 'light');</script>
+  <link rel="stylesheet" href="/assets/css/bootstrap.min.css">
+  <link rel="stylesheet" href="/assets/css/bootstrap-icons.min.css">
+  <style>
+    body {
+      min-height: 100vh; display: flex; align-items: center; justify-content: center;
+      background-color: var(--bs-tertiary-bg);
+      background-image:
+        radial-gradient(circle at 15% 15%, rgba(var(--bs-primary-rgb), 0.10), transparent 45%),
+        radial-gradient(circle at 85% 85%, rgba(var(--bs-info-rgb), 0.08), transparent 45%);
+      padding: 1rem;
+    }
+    .auth-wrapper { width: 100%; max-width: 440px; position: relative; z-index: 2; }
+    .auth-card {
+      border-radius: 1.35rem;
+      border: 1px solid var(--bs-border-color-translucent);
+      background-color: var(--bs-body-bg);
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.08);
+    }
+    [data-bs-theme="dark"] .auth-card { box-shadow: 0 14px 36px rgba(0, 0, 0, 0.35); }
+    .auth-icon-badge {
+      width: 58px; height: 58px; border-radius: 1rem;
+      display: inline-flex; align-items: center; justify-content: center; font-size: 1.6rem; overflow: hidden;
+    }
+    .auth-icon-badge img { width: 100%; height: 100%; object-fit: contain; }
+    .theme-toggle-btn {
+      position: fixed; top: 1rem; right: 1rem; width: 40px; height: 40px;
+      border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; z-index: 10;
+    }
+    .input-group-text { background-color: var(--bs-tertiary-bg); }
+    .otp-input { letter-spacing: 0.45em; font-size: 1.35rem; font-weight: 700; text-align: center; padding-left: 1.25rem; }
+    .lang-btn { border-radius: 0.5rem; text-decoration: none; padding: 0.25rem 0.65rem; font-size: 0.95rem; opacity: 0.65; transition: opacity .15s, background-color .15s; }
+    .lang-btn:hover, .lang-btn.active { opacity: 1; background-color: var(--bs-tertiary-bg); }
+    .captcha-box { display: flex; align-items: center; gap: .5rem; }
+    .captcha-img { height: 44px; border-radius: 10px; border: 1px solid var(--bs-border-color); background: #f8fafc; }
+  </style>
+</head>
+<body>
+<button type="button" class="btn btn-outline-secondary bg-body theme-toggle-btn shadow-sm" id="theme-toggle" aria-label="Toggle theme">
+  <i class="bi bi-moon-fill" id="theme-icon"></i>
+</button>
+<div class="auth-wrapper">
+  <div class="card auth-card">
+    <div class="card-body p-4">
+      <div class="text-center mb-3">
+        <div class="auth-icon-badge bg-primary bg-opacity-10 text-primary mb-2">
+          <% if (siteLogo) { %>
+            <img src="<%= siteLogo %>" alt="<%= siteName %>">
+          <% } else { %>
+            <i class="bi bi-chat-dots-fill"></i>
+          <% } %>
+        </div>
+        <h4 class="fw-bold mb-1"><%= typeof heading !== 'undefined' ? heading : title %></h4>
+        <% if (typeof subheading !== 'undefined' && subheading) { %>
+          <p class="text-muted small mb-0"><%= subheading %></p>
+        <% } %>
+      </div>
+
+      <% if (flash && flash.error) { %>
+        <div class="alert alert-danger d-flex align-items-center gap-2 py-2 px-3 small rounded-3 border-0" role="alert">
+          <i class="bi bi-exclamation-triangle-fill flex-shrink-0"></i>
+          <div><%= flash.error %></div>
+        </div>
+      <% } %>
+      <% if (flash && flash.success) { %>
+        <div class="alert alert-success d-flex align-items-center gap-2 py-2 px-3 small rounded-3 border-0" role="alert">
+          <i class="bi bi-check-circle-fill flex-shrink-0"></i>
+          <div><%= flash.success %></div>
+        </div>
+      <% } %>
+      <% if (flash && flash.status) { %>
+        <div class="alert alert-info d-flex align-items-center gap-2 py-2 px-3 small rounded-3 border-0" role="alert">
+          <i class="bi bi-info-circle-fill flex-shrink-0"></i>
+          <div><%= flash.status %></div>
+        </div>
+      <% } %>

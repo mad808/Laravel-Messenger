@@ -1,0 +1,53 @@
+<%- include('../../partials/admin-top') %>
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h6 class="fw-bold mb-0"><%= __('Active & Archived Stories') %> (<%= stories.length %>)</h6>
+</div>
+
+<div class="row g-3">
+  <% for (const s of stories) { %>
+    <div class="col-sm-6 col-md-4 col-xl-3">
+      <div class="card shadow-sm h-100 overflow-hidden">
+        <div class="bg-dark position-relative" style="height: 220px;">
+          <% if (s.mediaType === 'video') { %>
+            <video src="<%= s.src %>" class="w-100 h-100 object-fit-cover" controls muted></video>
+          <% } else { %>
+            <img src="<%= s.src %>" class="w-100 h-100 object-fit-cover" alt="">
+          <% } %>
+          <span class="position-absolute top-0 start-0 m-2 badge text-bg-<%= s.expired ? 'secondary' : 'success' %>">
+            <%= s.expired ? __('Expired') : __('Active') %>
+          </span>
+          <span class="position-absolute top-0 end-0 m-2 badge text-bg-dark bg-opacity-75 text-uppercase">
+            <%= s.mediaType %>
+          </span>
+        </div>
+        <div class="card-body d-flex flex-column">
+          <div class="d-flex align-items-center gap-2 mb-2">
+            <img src="<%= helpers.getUserAvatarUrl(user.id, s.user) %>" class="rounded-circle object-fit-cover" width="28" height="28" alt="">
+            <div class="min-w-0">
+              <div class="fw-semibold small text-truncate"><%= s.user ? s.user.name : 'Unknown' %></div>
+              <div class="text-body-secondary" style="font-size: .72rem;"><%= helpers.diffForHumans(s.createdAt) %></div>
+            </div>
+          </div>
+          <% if (s.caption) { %>
+            <p class="small text-body-secondary mb-2 text-truncate"><%= s.caption %></p>
+          <% } %>
+          <div class="mt-auto d-flex justify-content-between align-items-center pt-2 border-top">
+            <span class="small text-body-secondary"><i class="bi bi-eye me-1"></i><%= s.viewCount %> <%= __('Views') %></span>
+            <form action="/admin/stories/<%= s.id %>/delete" method="POST" data-confirm="Delete this story?">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <button type="submit" class="btn btn-sm btn-outline-danger rounded-pill"><i class="bi bi-trash"></i></button>
+            </form>
+          </div>
+        </div>
+      </div>
+    </div>
+  <% } %>
+  <% if (stories.length === 0) { %>
+    <div class="col-12">
+      <div class="card p-5 text-center text-body-secondary"><%= __('No stories uploaded yet.') %></div>
+    </div>
+  <% } %>
+</div>
+
+<%- include('../../partials/admin-bottom') %>

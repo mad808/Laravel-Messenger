@@ -1,0 +1,28 @@
+<%- include('../../partials/front-top', { sidebarPartial: '../partials/back-sidebar', headerTitle: __('FAQs') }) %>
+
+<div class="p-4">
+  <div class="row justify-content-center">
+    <div class="col-lg-8">
+      <h4 class="fw-bold mb-3"><i class="bi bi-question-circle-fill text-primary me-2"></i><%= __('Frequently Asked Questions') %></h4>
+      <div class="accordion shadow-sm rounded-4 overflow-hidden" id="faqAcc">
+        <% faqs.forEach((f, idx) => {
+             const q = locale === 'ru' ? f.questionRu : (locale === 'tk' ? f.questionTk : f.questionEn);
+             const a = locale === 'ru' ? f.answerRu : (locale === 'tk' ? f.answerTk : f.answerEn);
+        %>
+          <div class="accordion-item">
+            <h2 class="accordion-header">
+              <button class="accordion-button <%= idx === 0 ? '' : 'collapsed' %> fw-semibold" type="button" data-bs-toggle="collapse" data-bs-target="#faq<%= f.id %>">
+                <%= q %>
+              </button>
+            </h2>
+            <div id="faq<%= f.id %>" class="accordion-collapse collapse <%= idx === 0 ? 'show' : '' %>" data-bs-parent="#faqAcc">
+              <div class="accordion-body text-body-secondary"><%= a %></div>
+            </div>
+          </div>
+        <% }) %>
+      </div>
+    </div>
+  </div>
+</div>
+
+<%- include('../../partials/front-bottom') %>

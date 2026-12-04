@@ -1,0 +1,740 @@
+<%
+  var chatAvatar = isGroup ? (conversation.avatar ? helpers.storageUrl(conversation.avatar) : '/avatar/' + (conversation.id + 100)) : helpers.getUserAvatarUrl(user.id, otherUser);
+  var chatHeaderHtml =
+    '<div class="d-flex align-items-center justify-content-between gap-2 w-100">' +
+      '<div class="chat-head" style="cursor:pointer;" data-bs-toggle="modal" data-bs-target="#chatInfoModal">' +
+        '<div class="position-relative flex-shrink-0">' +
+          '<img src="' + helpers.escapeHtml(chatAvatar) + '" class="chat-head-avatar" alt="">' +
+          (!isGroup && otherOnline ? '<span class="online-dot" id="headOnlineDot"></span>' : '<span class="online-dot d-none" id="headOnlineDot"></span>') +
+        '</div>' +
+        '<span class="chat-head-text">' +
+          '<span class="chat-head-name text-truncate">' + helpers.escapeHtml(title) + '</span>' +
+          '<small class="text-truncate" id="chatSubtitle">' + helpers.escapeHtml(subtitle) + '</small>' +
+          '<small class="text-primary fw-semibold d-none" id="typingIndicator"></small>' +
+        '</span>' +
+      '</div>' +
+      '<div class="d-flex align-items-center gap-1">' +
+        '<button type="button" class="icon-btn" data-bs-toggle="modal" data-bs-target="#chatInfoModal" title="Info"><i class="bi bi-info-circle"></i></button>' +
+      '</div>' +
+    '</div>';
+%>
+<%- include('../../partials/front-top', { sidebarPartial: '../front/home/sidebar', activeConvId: conversation.id, headerTitle: chatHeaderHtml }) %>
+
+<style>
+  .conv-head { display:flex; align-items:center; justify-content:space-between; gap:.5rem; padding:.25rem 1rem .6rem; font-size:.75rem; font-weight:700; letter-spacing:.05em; text-transform:uppercase; color:var(--bs-secondary-color); }
+  .conv-new { border:0; border-radius:999px; padding:.3rem .65rem; font-size:.75rem; font-weight:700; background:var(--bs-primary); color:#fff; }
+  .conv-item { display:flex; align-items:center; gap:.8rem; padding:.75rem 1rem; position:relative; color:var(--bs-body-color); text-decoration:none; border-bottom:1px solid var(--bs-border-color); transition:background-color .12s; }
+  .conv-item:hover { background:var(--bs-tertiary-bg); color:var(--bs-body-color); }
+  .conv-item.active { background:rgba(var(--bs-primary-rgb), .1); }
+  .conv-item.active::before { content:""; position:absolute; left:0; top:10px; bottom:10px; width:3px; border-radius:0 3px 3px 0; background:var(--bs-primary); }
+  .conv-av { position:relative; flex:none; width:50px; height:50px; }
+  .conv-av img { width:100%; height:100%; border-radius:50%; object-fit:cover; }
+  .conv-grp { position:absolute; right:-3px; bottom:-3px; width:20px; height:20px; display:grid; place-items:center; border-radius:50%; background:var(--bs-primary); color:#fff; font-size:.6rem; border:2px solid var(--bs-body-bg); }
+  .conv-title { font-weight:700; font-size:.95rem; }
+  .conv-time { flex:none; font-size:.72rem; color:var(--bs-secondary-color); }
+  .conv-preview { margin-top:2px; font-size:.84rem; color:var(--bs-secondary-color); }
+  .conv-you { color:var(--bs-primary); font-weight:600; margin-right:.2rem; }
+
+  .chat-head { display:flex; align-items:center; gap:.7rem; min-width:0; }
+  .chat-head-avatar { width:40px; height:40px; flex:none; border-radius:50%; object-fit:cover; }
+  .chat-head-text { display:flex; flex-direction:column; min-width:0; line-height:1.2; }
+  .chat-head-name { font-size:1rem; font-weight:700; }
+  .chat-head-text small { font-size:.75rem; font-weight:400; color:var(--bs-secondary-color); }
+
+  .chat { position:absolute; inset:0; display:flex; flex-direction:column; --chat-out:#d9fdd3; --chat-out-ink:#111b21; --chat-dot:rgba(0,0,0,.06); }
+  [data-bs-theme="dark"] .chat { --chat-out:#005c4b; --chat-out-ink:#e9edef; --chat-dot:rgba(255,255,255,.05); }
+  .chat.no-capture { user-select:none; -webkit-user-select:none; }
+
+  .chat-scroll { flex:1 1 auto; min-height:0; overflow-y:auto; padding:1rem 1rem .6rem; background-color:var(--bs-tertiary-bg); background-image:radial-gradient(var(--chat-dot) 1.2px, transparent 1.2px); background-size:22px 22px; }
+  .chat-inner { display:flex; flex-direction:column; max-width:900px; margin:0 auto; min-height:100%; }
+  .chat-inner::before { content:""; margin-top:auto; }
+  .chat-inner > .chat-empty { margin:0 auto auto; }
+
+  .day-sep { align-self:center; margin:1rem 0 .6rem; padding:.2rem .8rem; border-radius:999px; background:var(--bs-body-bg); color:var(--bs-secondary-color); font-size:.75rem; font-weight:600; box-shadow:0 1px 2px rgba(0,0,0,.08); }
+  .msg { display:flex; flex-direction:column; margin-top:3px; scroll-margin:5rem; }
+  .msg.out { align-items:flex-end; }
+  .msg.in { align-items:flex-start; }
+  .msg.first { margin-top:10px; }
+  .msg.hl .bubble { outline:2px solid var(--bs-primary); outline-offset:2px; }
+
+  .bubble-row { display:flex; align-items:center; gap:.35rem; max-width:100%; }
+  .out .bubble-row { flex-direction:row-reverse; }
+  .bubble { max-width:min(76vw, 560px); padding:.48rem .75rem .34rem; border-radius:15px; box-shadow:0 1px 2px rgba(0,0,0,.08); overflow-wrap:anywhere; position:relative; }
+  .in .bubble { background:var(--bs-body-bg); }
+  .out .bubble { background:var(--chat-out); color:var(--chat-out-ink); }
+  .in.first .bubble { border-top-left-radius:4px; }
+  .out.first .bubble { border-top-right-radius:4px; }
+  .bubble a { color:inherit; text-decoration:underline; }
+  .bubble-name { font-size:.78rem; font-weight:700; color:var(--bs-primary); margin-bottom:2px; }
+  .bubble-text { white-space:pre-wrap; font-size:.95rem; line-height:1.4; }
+  .bubble-gone { font-style:italic; opacity:.65; font-size:.9rem; }
+  .bubble-gift { display:flex; align-items:center; gap:.5rem; padding:.35rem .5rem; border-radius:10px; background:rgba(var(--bs-warning-rgb), .18); margin-bottom:.25rem; font-weight:700; }
+  .bubble-gift .gift-em { font-size:1.85rem; line-height:1; }
+  .bubble-meta { display:flex; align-items:center; justify-content:flex-end; gap:.25rem; margin-top:2px; font-size:.68rem; opacity:.68; }
+
+  .msg-actions { display:flex; align-items:center; gap:.2rem; opacity:0; transition:opacity .15s; }
+  .msg:hover .msg-actions, .msg-actions:focus-within { opacity:1; }
+  @media (hover:none) { .msg-actions { opacity:.85; } }
+  .msg-act-btn { width:28px; height:28px; display:grid; place-items:center; border:0; border-radius:50%; background:var(--bs-body-bg); color:var(--bs-secondary-color); box-shadow:0 1px 3px rgba(0,0,0,.18); font-size:.82rem; }
+  .msg-act-btn:hover { color:var(--bs-primary); }
+
+  .react-bar { display:flex; flex-wrap:wrap; gap:4px; margin-top:4px; }
+  .react-pill { display:inline-flex; align-items:center; gap:3px; padding:1px 8px; border-radius:999px; font-size:.76rem; border:1px solid var(--bs-border-color); background:var(--bs-body-bg); color:var(--bs-body-color); cursor:pointer; }
+  .react-pill.mine { border-color:var(--bs-primary); background:rgba(var(--bs-primary-rgb), .14); font-weight:700; }
+
+  .reply-quote { display:block; width:100%; text-align:left; padding:.3rem .55rem; margin-bottom:.35rem; border:0; border-left:3px solid var(--bs-primary); border-radius:6px; background:rgba(var(--bs-primary-rgb), .1); color:inherit; font-size:.8rem; }
+  .reply-quote .who { font-weight:700; color:var(--bs-primary); }
+
+  .att-img { display:block; max-width:100%; max-height:280px; border-radius:10px; margin-top:.25rem; cursor:zoom-in; object-fit:cover; }
+  .att-video { display:block; max-width:100%; max-height:300px; border-radius:10px; margin-top:.25rem; background:#000; }
+  .att-audio { display:block; width:240px; max-width:100%; margin-top:.25rem; }
+  .att-file { display:flex; align-items:center; gap:.6rem; margin-top:.25rem; padding:.5rem .65rem; border-radius:10px; background:rgba(0,0,0,.06); color:inherit; text-decoration:none !important; }
+  [data-bs-theme="dark"] .att-file { background:rgba(255,255,255,.08); }
+  .att-file i { font-size:1.4rem; color:var(--bs-primary); }
+
+  .to-bottom { position:absolute; right:1.25rem; bottom:6.5rem; width:42px; height:42px; border:0; border-radius:50%; display:none; place-items:center; background:var(--bs-body-bg); color:var(--bs-body-color); box-shadow:0 4px 14px rgba(0,0,0,.25); z-index:5; }
+  .to-bottom.show { display:grid; }
+  .to-bottom .cnt { position:absolute; top:-6px; right:-6px; min-width:20px; height:20px; padding:0 5px; border-radius:99px; background:var(--bs-primary); color:#fff; font-size:.7rem; font-weight:700; display:none; place-items:center; }
+  .to-bottom .cnt.show { display:grid; }
+
+  .drop { position:absolute; inset:0; z-index:20; display:none; place-items:center; text-align:center; background:rgba(var(--bs-primary-rgb), .15); backdrop-filter:blur(2px); border:3px dashed var(--bs-primary); pointer-events:none; }
+  .drop.show { display:grid; }
+  .drop i { font-size:3rem; color:var(--bs-primary); display:block; }
+
+  .composer { flex:none; padding:.6rem 1rem calc(.6rem + env(safe-area-inset-bottom)); background:var(--bs-body-bg); border-top:1px solid var(--bs-border-color); position:relative; }
+  .composer-in { max-width:900px; margin:0 auto; }
+  .composer-row { display:flex; align-items:flex-end; gap:.4rem; }
+  .composer textarea { flex:1; resize:none; max-height:140px; min-height:42px; padding:.6rem 1rem; border:1px solid transparent; border-radius:22px; background:var(--bs-tertiary-bg); line-height:1.35; }
+  .composer textarea:focus { outline:none; background:var(--bs-body-bg); border-color:var(--bs-primary); box-shadow:0 0 0 .2rem rgba(var(--bs-primary-rgb), .15); }
+  .c-btn { flex:none; width:40px; height:40px; display:grid; place-items:center; border:0; border-radius:50%; }
+  .c-attach { background:transparent; color:var(--bs-secondary-color); font-size:1.25rem; }
+  .c-attach:hover { background:var(--bs-tertiary-bg); color:var(--bs-body-color); }
+  .c-send { background:var(--bs-primary); color:#fff; }
+  .c-send:disabled { opacity:.45; }
+  .strip { display:none; align-items:center; gap:.6rem; margin-bottom:.5rem; padding:.4rem .6rem; border:1px solid var(--bs-border-color); border-radius:12px; background:var(--bs-tertiary-bg); }
+  .strip.show { display:flex; }
+  .strip.reply { border-left:3px solid var(--bs-primary); }
+  .strip .thumb { width:40px; height:40px; border-radius:8px; object-fit:cover; flex:none; }
+  .strip .ico { width:40px; height:40px; display:grid; place-items:center; border-radius:8px; background:rgba(var(--bs-primary-rgb), .12); color:var(--bs-primary); font-size:1.3rem; flex:none; }
+
+  .emoji-popover { position:absolute; bottom:4.5rem; left:1rem; z-index:25; background:var(--bs-body-bg); border:1px solid var(--bs-border-color); border-radius:16px; padding:.6rem; box-shadow:0 10px 28px rgba(0,0,0,.18); display:none; max-width:300px; }
+  .emoji-popover.show { display:flex; flex-wrap:wrap; gap:4px; }
+  .emoji-pick { border:0; background:transparent; font-size:1.35rem; padding:4px 6px; border-radius:8px; cursor:pointer; }
+  .emoji-pick:hover { background:var(--bs-tertiary-bg); }
+  .gift-card { border:1px solid var(--bs-border-color); border-radius:14px; padding:.65rem .4rem; text-align:center; cursor:pointer; transition:transform .12s, border-color .12s; background:var(--bs-body-bg); width:100%; }
+  .gift-card:hover { transform:translateY(-2px); border-color:var(--bs-primary); }
+</style>
+
+<div class="chat <%= blockScreenshots ? 'no-capture' : '' %>" id="chat" data-conv-id="<%= conversation.id %>">
+  <div class="chat-scroll" id="chatScroll">
+    <div class="chat-inner" id="chatInner">
+      <% if (messages.length === 0) { %>
+        <div class="chat-empty text-center text-body-secondary" id="chatEmpty">
+          <i class="bi bi-chat-dots fs-1 d-block mb-2 opacity-50"></i>
+          <p class="mb-0"><%= __('No messages here yet. Say hi!') %></p>
+        </div>
+      <% } else { %>
+        <% let prevDay = ''; let prevUid = 0; let prevTime = 0; %>
+        <% for (const m of messages) {
+             const ts = new Date(m.createdAt).getTime();
+             const newDay = m.dayLabel !== prevDay;
+             const first = newDay || prevUid !== m.userId || Math.abs(ts - prevTime) > 300000;
+             prevDay = m.dayLabel;
+             prevUid = m.userId;
+             prevTime = ts;
+        %>
+          <% if (newDay) { %><div class="day-sep"><%= m.dayLabel %></div><% } %>
+          <div class="msg <%= m.mine ? 'out' : 'in' %> <%= first ? 'first' : '' %>" id="m<%= m.id %>" data-mid="<%= m.id %>">
+            <div class="bubble-row">
+              <div class="bubble">
+                <% if (isGroup && !m.mine && first) { %>
+                  <div class="bubble-name"><%= m.senderName %></div>
+                <% } %>
+                <% if (!m.isDeleted && m.replyTo) { %>
+                  <button type="button" class="reply-quote" data-goto="m<%= m.replyTo.id %>">
+                    <div class="who"><%= m.replyTo.who %></div>
+                    <div class="text-truncate"><%= m.replyTo.snippet %></div>
+                  </button>
+                <% } %>
+                <% if (m.isDeleted) { %>
+                  <div class="bubble-gone"><i class="bi bi-slash-circle me-1"></i><%= __('This message was deleted') %></div>
+                <% } else { %>
+                  <% if (m.gift) { %>
+                    <div class="bubble-gift">
+                      <span class="gift-em"><%= m.gift.emoji %></span>
+                      <div>
+                        <div class="small"><%= m.gift.name %></div>
+                        <% if (m.gift.starsSpent > 0) { %><small class="text-warning-emphasis"><i class="bi bi-stars"></i> <%= m.gift.starsSpent %></small><% } %>
+                      </div>
+                    </div>
+                  <% } else if (m.bodyHtml) { %>
+                    <div class="bubble-text"><%- m.bodyHtml %></div>
+                  <% } %>
+                  <% for (const att of m.attachments) { %>
+                    <% if (att.isImage) { %>
+                      <img src="<%= att.url %>" class="att-img" alt="<%= att.fileName %>" loading="lazy" data-lightbox="<%= att.url %>">
+                    <% } else if (att.isVideo) { %>
+                      <video src="<%= att.url %>" class="att-video" controls playsinline preload="metadata"></video>
+                    <% } else if (att.isAudio) { %>
+                      <audio src="<%= att.url %>" class="att-audio" controls preload="metadata"></audio>
+                    <% } else { %>
+                      <a href="<%= att.url %>" target="_blank" rel="noopener" class="att-file" download="<%= att.fileName %>">
+                        <i class="bi bi-file-earmark-arrow-down"></i>
+                        <span class="text-truncate" style="max-width:220px;"><%= att.fileName %></span>
+                      </a>
+                    <% } %>
+                  <% } %>
+                <% } %>
+                <div class="bubble-meta">
+                  <span><%= m.timeFormatted %></span>
+                  <% if (m.mine && !m.isDeleted) { %>
+                    <i class="bi <%= (!isGroup && m.id <= otherReadUpTo) ? 'bi-check2-all text-primary' : 'bi-check2' %>" data-read-tick="<%= m.id %>"></i>
+                  <% } %>
+                </div>
+              </div>
+
+              <% if (!m.isDeleted) { %>
+                <div class="msg-actions">
+                  <button type="button" class="msg-act-btn" title="<%= __('Reply') %>" data-reply="<%= m.id %>"
+                          data-who="<%= m.mine ? __('You') : m.senderName %>"
+                          data-snippet="<%= m.body ? m.body.slice(0, 80) : __('Attachment') %>">
+                    <i class="bi bi-reply-fill"></i>
+                  </button>
+                  <button type="button" class="msg-act-btn" title="React" data-react-open="<%= m.id %>">
+                    <i class="bi bi-emoji-smile"></i>
+                  </button>
+                  <% if (m.mine) { %>
+                    <button type="button" class="msg-act-btn text-danger" title="<%= __('Delete') %>" data-delete-msg="<%= m.id %>">
+                      <i class="bi bi-trash"></i>
+                    </button>
+                  <% } %>
+                </div>
+              <% } %>
+            </div>
+            <div class="react-bar" data-reactions-for="<%= m.id %>">
+              <% for (const r of m.reactions) { %>
+                <button type="button" class="react-pill <%= r.mine ? 'mine' : '' %>" data-react-send="<%= m.id %>" data-emoji="<%= r.emoji %>">
+                  <span><%= r.emoji %></span><span><%= r.count %></span>
+                </button>
+              <% } %>
+            </div>
+          </div>
+        <% } %>
+      <% } %>
+    </div>
+  </div>
+
+  <button type="button" class="to-bottom" id="toBottom" aria-label="Scroll to latest">
+    <i class="bi bi-chevron-double-down"></i><span class="cnt" id="newCnt">0</span>
+  </button>
+
+  <div class="drop" id="dropZone"><div><i class="bi bi-cloud-arrow-up"></i><strong><%= __('Drop file to attach') %></strong></div></div>
+
+  <!-- Quick Emoji / Reaction Popover -->
+  <div class="emoji-popover" id="emojiPopover">
+    <% for (const em of allowedEmojis) { %>
+      <button type="button" class="emoji-pick" data-emoji-val="<%= em %>"><%= em %></button>
+    <% } %>
+  </div>
+
+  <!-- Composer -->
+  <div class="composer">
+    <% if (isBlockedBetween) { %>
+      <div class="alert alert-warning py-2 mb-0 small text-center">
+        <i class="bi bi-slash-circle me-1"></i><%= __('You cannot send messages to this user.') %>
+      </div>
+    <% } else { %>
+      <form action="/conversations/<%= conversation.id %>/messages" method="POST" enctype="multipart/form-data" id="messageForm" class="composer-in">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <input type="hidden" name="reply_to_id" id="replyTo" value="">
+        <div class="alert alert-warning py-2 mb-2 small d-none" id="fileError"></div>
+
+        <div class="strip reply" id="replyBar">
+          <i class="bi bi-reply-fill text-primary fs-5"></i>
+          <div class="min-w-0 flex-grow-1">
+            <div class="fw-semibold small text-primary text-truncate" id="replyWho"></div>
+            <div class="small text-body-secondary text-truncate" id="replyText"></div>
+          </div>
+          <button type="button" class="btn-close" id="replyClose"></button>
+        </div>
+
+        <div class="strip" id="fileChip">
+          <img class="thumb d-none" id="fileThumb" alt="">
+          <span class="ico" id="fileIcon"><i class="bi bi-file-earmark"></i></span>
+          <div class="min-w-0 flex-grow-1">
+            <div class="fw-semibold small text-truncate" id="fileName"></div>
+            <div class="text-body-secondary" style="font-size:.75rem;" id="fileSize"></div>
+          </div>
+          <button type="button" class="btn-close" id="fileRemove"></button>
+        </div>
+
+        <div class="composer-row">
+          <button type="button" class="c-btn c-attach" id="emojiBtn" title="Emoji"><i class="bi bi-emoji-smile"></i></button>
+          <button type="button" class="c-btn c-attach" id="attachBtn" title="<%= __('Attach file') %>"><i class="bi bi-paperclip"></i></button>
+          <button type="button" class="c-btn c-attach text-warning" data-bs-toggle="modal" data-bs-target="#giftModal" title="<%= __('Send Gift') %>"><i class="bi bi-gift-fill"></i></button>
+          <input type="file" id="fileInput" name="file" class="d-none">
+          <textarea name="body" id="bodyInput" rows="1" maxlength="5000" placeholder="<%= __('Type a message...') %>" autocomplete="off"></textarea>
+          <button type="submit" class="c-btn c-send" id="sendBtn" disabled><i class="bi bi-send-fill"></i></button>
+        </div>
+      </form>
+    <% } %>
+  </div>
+</div>
+
+<!-- Gift Modal -->
+<div class="modal fade" id="giftModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content border-0 shadow">
+      <div class="modal-header border-bottom-0 pb-1">
+        <h5 class="modal-title fw-bold"><i class="bi bi-gift-fill text-warning me-2"></i><%= __('Send Gift') %></h5>
+        <span class="badge text-bg-warning rounded-pill ms-auto me-2"><i class="bi bi-stars me-1"></i><span id="giftStarBal"><%= myStars %></span></span>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="row g-2">
+          <% for (const g of gifts) { %>
+            <div class="col-4 col-sm-3">
+              <button type="button" class="gift-card" data-send-gift="<%= g.id %>">
+                <div style="font-size:2rem;"><%= g.emoji %></div>
+                <div class="small fw-semibold text-truncate"><%= g.name %></div>
+                <small class="text-warning-emphasis fw-bold">
+                  <% if (g.starCost === 0) { %>Free<% } else { %><i class="bi bi-stars"></i> <%= g.starCost %><% } %>
+                </small>
+              </button>
+            </div>
+          <% } %>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Chat Info / Members / Block Modal -->
+<div class="modal fade" id="chatInfoModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content border-0 shadow">
+      <div class="modal-header">
+        <h5 class="modal-title fw-bold"><%= isGroup ? __('Members') : __('Contact') %></h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body p-0">
+        <% for (const p of participants) { %>
+          <div class="d-flex align-items-center gap-3 px-3 py-2 border-bottom">
+            <img src="<%= helpers.getUserAvatarUrl(user.id, p) %>" class="rounded-circle" style="width:42px;height:42px;object-fit:cover;" alt="">
+            <div class="min-w-0 flex-grow-1">
+              <div class="fw-semibold text-truncate"><%= p.name %> <% if (p.id === user.id) { %><span class="badge text-bg-primary rounded-pill ms-1"><%= __('You') %></span><% } %></div>
+              <small class="text-body-secondary"><%= p.username ? '@' + p.username : helpers.getDisplayPhone(user.id, p) %></small>
+            </div>
+            <% if (p.role !== 'user') { %><span class="badge text-bg-secondary"><%= p.role %></span><% } %>
+          </div>
+        <% } %>
+      </div>
+      <% if (!isGroup && otherUser) { %>
+        <div class="modal-footer justify-content-between">
+          <form action="/users/<%= otherUser.id %>/block" method="POST">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <button type="submit" class="btn btn-sm <%= isBlockedByMe ? 'btn-success' : 'btn-outline-danger' %> rounded-pill">
+              <i class="bi <%= isBlockedByMe ? 'bi-unlock' : 'bi-slash-circle' %> me-1"></i><%= isBlockedByMe ? __('Unblock User') : __('Block User') %>
+            </button>
+          </form>
+          <button type="button" class="btn btn-sm btn-light rounded-pill" data-bs-dismiss="modal"><%= __('Close') %></button>
+        </div>
+      <% } %>
+    </div>
+  </div>
+</div>
+
+<!-- Lightbox Modal -->
+<div class="modal fade" id="lightbox" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-xl">
+    <div class="modal-content bg-transparent border-0">
+      <button type="button" class="btn-close btn-close-white ms-auto mb-2" data-bs-dismiss="modal"></button>
+      <img id="lightboxImg" src="" alt="" class="img-fluid rounded mx-auto" style="max-height:85vh;object-fit:contain;">
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  var CONV_ID = <%= conversation.id %>;
+  var ME_ID = <%= user.id %>;
+  var OTHER_ID = <%= otherUser ? otherUser.id : 0 %>;
+  var IS_GROUP = <%= isGroup ? 'true' : 'false' %>;
+  var MAX_MB = <%= maxUploadMb %>;
+  var CSRF = window.__CSRF_TOKEN__;
+  var TXT_TYPING = <%- JSON.stringify(__('Typing...')) %>;
+  var TXT_DELETED = <%- JSON.stringify(__('This message was deleted')) %>;
+  var TXT_YOU = <%- JSON.stringify(__('You')) %>;
+  var TXT_REPLY = <%- JSON.stringify(__('Reply')) %>;
+  var TXT_DELETE = <%- JSON.stringify(__('Delete')) %>;
+  var TXT_ATT = <%- JSON.stringify(__('Attachment')) %>;
+
+  var scroller = document.getElementById('chatScroll');
+  var inner = document.getElementById('chatInner');
+  var toBottom = document.getElementById('toBottom');
+  var newCnt = document.getElementById('newCnt');
+  var form = document.getElementById('messageForm');
+  var body = document.getElementById('bodyInput');
+  var sendBtn = document.getElementById('sendBtn');
+  var fileIn = document.getElementById('fileInput');
+  var chip = document.getElementById('fileChip');
+  var thumb = document.getElementById('fileThumb');
+  var icon = document.getElementById('fileIcon');
+  var fileErr = document.getElementById('fileError');
+  var replyBar = document.getElementById('replyBar');
+  var replyIn = document.getElementById('replyTo');
+  var emojiPopover = document.getElementById('emojiPopover');
+  var typingEl = document.getElementById('typingIndicator');
+  var subtitleEl = document.getElementById('chatSubtitle');
+
+  var pinned = true, unread = 0, thumbUrl = null, reactTargetMsgId = null, typingTimer = null;
+
+  function nearBottom() { return scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 160; }
+  function down(smooth) { scroller.scrollTo({ top: scroller.scrollHeight, behavior: smooth ? 'smooth' : 'auto' }); }
+  function setUnread(n) { unread = n; newCnt.textContent = n; newCnt.classList.toggle('show', n > 0); }
+
+  down(false);
+  setTimeout(function () { if (pinned) down(false); }, 150);
+
+  scroller.addEventListener('scroll', function () {
+    var far = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight > 280;
+    pinned = nearBottom();
+    toBottom.classList.toggle('show', far || unread > 0);
+    if (pinned) setUnread(0);
+  });
+  toBottom.addEventListener('click', function () { pinned = true; down(true); setUnread(0); });
+
+  function escapeHtml(s) {
+    return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+
+  function renderReactions(container, messageId, reactions) {
+    container.innerHTML = '';
+    (reactions || []).forEach(function (r) {
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'react-pill' + (r.mine ? ' mine' : '');
+      btn.dataset.reactSend = messageId;
+      btn.dataset.emoji = r.emoji;
+      btn.innerHTML = '<span>' + escapeHtml(r.emoji) + '</span><span>' + r.count + '</span>';
+      container.appendChild(btn);
+    });
+  }
+
+  function appendMessageToDom(m) {
+    if (document.getElementById('m' + m.id)) return;
+    var empty = document.getElementById('chatEmpty');
+    if (empty) empty.remove();
+
+    var stick = pinned || nearBottom();
+    var wrap = document.createElement('div');
+    wrap.className = 'msg ' + (m.mine ? 'out' : 'in') + ' first';
+    wrap.id = 'm' + m.id;
+    wrap.dataset.mid = m.id;
+
+    var innerHtml = '';
+    if (IS_GROUP && !m.mine) {
+      innerHtml += '<div class="bubble-name">' + escapeHtml(m.senderName) + '</div>';
+    }
+    if (m.replyTo) {
+      innerHtml += '<button type="button" class="reply-quote" data-goto="m' + m.replyTo.id + '">' +
+        '<div class="who">' + escapeHtml(m.replyTo.who) + '</div>' +
+        '<div class="text-truncate">' + escapeHtml(m.replyTo.snippet) + '</div></button>';
+    }
+    if (m.gift) {
+      innerHtml += '<div class="bubble-gift"><span class="gift-em">' + escapeHtml(m.gift.emoji) + '</span>' +
+        '<div><div class="small">' + escapeHtml(m.gift.name) + '</div></div></div>';
+    } else if (m.bodyHtml) {
+      innerHtml += '<div class="bubble-text">' + m.bodyHtml + '</div>';
+    }
+    (m.attachments || []).forEach(function (att) {
+      if (att.isImage) innerHtml += '<img src="' + escapeHtml(att.url) + '" class="att-img" alt="" data-lightbox="' + escapeHtml(att.url) + '">';
+      else if (att.isVideo) innerHtml += '<video src="' + escapeHtml(att.url) + '" class="att-video" controls playsinline></video>';
+      else if (att.isAudio) innerHtml += '<audio src="' + escapeHtml(att.url) + '" class="att-audio" controls></audio>';
+      else innerHtml += '<a href="' + escapeHtml(att.url) + '" target="_blank" rel="noopener" class="att-file" download><i class="bi bi-file-earmark-arrow-down"></i><span class="text-truncate" style="max-width:220px;">' + escapeHtml(att.fileName) + '</span></a>';
+    });
+    innerHtml += '<div class="bubble-meta"><span>' + escapeHtml(m.timeFormatted) + '</span>' +
+      (m.mine ? '<i class="bi bi-check2" data-read-tick="' + m.id + '"></i>' : '') + '</div>';
+
+    var actionsHtml = '<div class="msg-actions">' +
+      '<button type="button" class="msg-act-btn" title="' + escapeHtml(TXT_REPLY) + '" data-reply="' + m.id + '" data-who="' + escapeHtml(m.mine ? TXT_YOU : m.senderName) + '" data-snippet="' + escapeHtml((m.body || TXT_ATT).slice(0, 80)) + '"><i class="bi bi-reply-fill"></i></button>' +
+      '<button type="button" class="msg-act-btn" title="React" data-react-open="' + m.id + '"><i class="bi bi-emoji-smile"></i></button>' +
+      (m.mine ? '<button type="button" class="msg-act-btn text-danger" title="' + escapeHtml(TXT_DELETE) + '" data-delete-msg="' + m.id + '"><i class="bi bi-trash"></i></button>' : '') +
+      '</div>';
+
+    wrap.innerHTML = '<div class="bubble-row"><div class="bubble">' + innerHtml + '</div>' + actionsHtml + '</div><div class="react-bar" data-reactions-for="' + m.id + '"></div>';
+    inner.appendChild(wrap);
+
+    if (stick || m.mine) { pinned = true; down(true); }
+    else { setUnread(unread + 1); toBottom.classList.add('show'); }
+
+    if (!m.mine && window.fmRealtime) {
+      window.fmRealtime.send('read', { conversationId: CONV_ID, messageId: m.id });
+    }
+  }
+
+  /* Composer */
+  if (form && body) {
+    function refresh() { sendBtn.disabled = !(body.value.trim() || fileIn.files.length); }
+    function grow() { body.style.height = 'auto'; body.style.height = Math.min(body.scrollHeight, 140) + 'px'; }
+
+    body.addEventListener('input', function () {
+      grow(); refresh();
+      if (window.fmRealtime) {
+        window.fmRealtime.send('typing', { conversationId: CONV_ID, isTyping: true });
+        clearTimeout(typingTimer);
+        typingTimer = setTimeout(function () {
+          window.fmRealtime.send('typing', { conversationId: CONV_ID, isTyping: false });
+        }, 2000);
+      }
+    });
+    body.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+        e.preventDefault();
+        if (!sendBtn.disabled) form.requestSubmit();
+      }
+    });
+
+    function clearFile() {
+      fileIn.value = '';
+      if (thumbUrl) { URL.revokeObjectURL(thumbUrl); thumbUrl = null; }
+      chip.classList.remove('show'); thumb.classList.add('d-none'); icon.classList.remove('d-none');
+      refresh();
+    }
+    document.getElementById('attachBtn').addEventListener('click', function () { fileIn.click(); });
+    document.getElementById('fileRemove').addEventListener('click', clearFile);
+    fileIn.addEventListener('change', function () {
+      fileErr.classList.add('d-none');
+      var f = fileIn.files[0];
+      if (!f) { clearFile(); return; }
+      if (f.size > MAX_MB * 1048576) {
+        clearFile();
+        fileErr.textContent = 'File exceeds max size (' + MAX_MB + ' MB).';
+        fileErr.classList.remove('d-none');
+        return;
+      }
+      document.getElementById('fileName').textContent = f.name;
+      document.getElementById('fileSize').textContent = (f.size / 1048576 >= 1) ? (f.size / 1048576).toFixed(1) + ' MB' : Math.ceil(f.size / 1024) + ' KB';
+      if (f.type.indexOf('image/') === 0) {
+        thumbUrl = URL.createObjectURL(f); thumb.src = thumbUrl; thumb.classList.remove('d-none'); icon.classList.add('d-none');
+      } else { thumb.classList.add('d-none'); icon.classList.remove('d-none'); }
+      chip.classList.add('show'); refresh();
+    });
+
+    document.getElementById('replyClose').addEventListener('click', function () { replyIn.value = ''; replyBar.classList.remove('show'); });
+
+    document.getElementById('emojiBtn').addEventListener('click', function (e) {
+      e.stopPropagation();
+      reactTargetMsgId = null;
+      emojiPopover.classList.toggle('show');
+    });
+
+    // Instant AJAX Submit (falls back cleanly if needed)
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      if (sendBtn.disabled) return;
+      var fd = new FormData(form);
+      sendBtn.disabled = true;
+      sendBtn.innerHTML = '<span class="spinner-border spinner-border-sm"></span>';
+      fetch(form.action, {
+        method: 'POST',
+        headers: { 'Accept': 'application/json', 'X-CSRF-Token': CSRF, 'X-Requested-With': 'XMLHttpRequest' },
+        body: fd,
+        credentials: 'same-origin'
+      }).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+        .then(function (res) {
+          if (!res.ok) {
+            if (window.toastr) toastr.error(res.j.error || 'Failed to send');
+            return;
+          }
+          if (res.j.message) appendMessageToDom(res.j.message);
+          body.value = ''; grow(); clearFile(); replyIn.value = ''; replyBar.classList.remove('show');
+          if (window.fmRealtime) window.fmRealtime.send('typing', { conversationId: CONV_ID, isTyping: false });
+        })
+        .catch(function () { if (window.toastr) toastr.error('Network error'); })
+        .finally(function () {
+          sendBtn.innerHTML = '<i class="bi bi-send-fill"></i>';
+          refresh();
+          body.focus();
+        });
+    });
+  }
+
+  /* Delegated clicks (reply, react, delete, jump, lightbox) */
+  var lbEl = document.getElementById('lightbox'), lb = new bootstrap.Modal(lbEl);
+  document.addEventListener('click', function (e) {
+    if (!e.target.closest('#emojiPopover') && !e.target.closest('#emojiBtn') && !e.target.closest('[data-react-open]')) {
+      emojiPopover.classList.remove('show');
+    }
+    var r = e.target.closest('[data-reply]');
+    if (r && replyIn) {
+      replyIn.value = r.dataset.reply;
+      document.getElementById('replyWho').textContent = r.dataset.who;
+      document.getElementById('replyText').textContent = r.dataset.snippet;
+      replyBar.classList.add('show');
+      if (body) body.focus();
+      return;
+    }
+    var ro = e.target.closest('[data-react-open]');
+    if (ro) {
+      e.stopPropagation();
+      reactTargetMsgId = ro.dataset.reactOpen;
+      emojiPopover.classList.add('show');
+      return;
+    }
+    var emPick = e.target.closest('[data-emoji-val]');
+    if (emPick) {
+      var emoji = emPick.dataset.emojiVal;
+      emojiPopover.classList.remove('show');
+      if (reactTargetMsgId) {
+        sendReaction(reactTargetMsgId, emoji);
+        reactTargetMsgId = null;
+      } else if (body) {
+        body.value += emoji;
+        body.dispatchEvent(new Event('input'));
+        body.focus();
+      }
+      return;
+    }
+    var rs = e.target.closest('[data-react-send]');
+    if (rs) { sendReaction(rs.dataset.reactSend, rs.dataset.emoji); return; }
+
+    var del = e.target.closest('[data-delete-msg]');
+    if (del) {
+      var mid = del.dataset.deleteMsg;
+      fetch('/messages/' + mid + '/delete', {
+        method: 'POST',
+        headers: { 'Accept': 'application/json', 'X-CSRF-Token': CSRF, 'X-Requested-With': 'XMLHttpRequest' },
+        credentials: 'same-origin'
+      }).then(function (r) { if (r.ok) markDeletedInDom(mid); });
+      return;
+    }
+    var g = e.target.closest('[data-goto]');
+    if (g) {
+      var target = document.getElementById(g.dataset.goto);
+      if (target) {
+        pinned = false;
+        target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        target.classList.add('hl'); setTimeout(function () { target.classList.remove('hl'); }, 1500);
+      }
+      return;
+    }
+    var img = e.target.closest('[data-lightbox]');
+    if (img) { document.getElementById('lightboxImg').src = img.dataset.lightbox; lb.show(); }
+  });
+
+  function sendReaction(msgId, emoji) {
+    fetch('/messages/' + msgId + '/react', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-Token': CSRF },
+      body: JSON.stringify({ emoji: emoji }),
+      credentials: 'same-origin'
+    }).then(function (r) { return r.json(); })
+      .then(function (j) {
+        var box = document.querySelector('[data-reactions-for="' + msgId + '"]');
+        if (box && j.reactions) renderReactions(box, msgId, j.reactions);
+      });
+  }
+
+  function markDeletedInDom(msgId) {
+    var msgEl = document.getElementById('m' + msgId);
+    if (!msgEl) return;
+    var b = msgEl.querySelector('.bubble');
+    if (b) b.innerHTML = '<div class="bubble-gone"><i class="bi bi-slash-circle me-1"></i>' + escapeHtml(TXT_DELETED) + '</div>';
+    var act = msgEl.querySelector('.msg-actions');
+    if (act) act.remove();
+    var rb = msgEl.querySelector('.react-bar');
+    if (rb) rb.innerHTML = '';
+  }
+
+  /* Send Gift */
+  var giftModalEl = document.getElementById('giftModal');
+  document.querySelectorAll('[data-send-gift]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var giftId = btn.dataset.sendGift;
+      fetch('/conversations/' + CONV_ID + '/gift', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-Token': CSRF },
+        body: JSON.stringify({ gift_id: giftId }),
+        credentials: 'same-origin'
+      }).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+        .then(function (res) {
+          if (!res.ok) { if (window.toastr) toastr.error(res.j.error || 'Error'); return; }
+          if (res.j.message) appendMessageToDom(res.j.message);
+          if (typeof res.j.stars === 'number') {
+            var b1 = document.getElementById('giftStarBal'), b2 = document.getElementById('navStarBalance');
+            if (b1) b1.textContent = res.j.stars;
+            if (b2) b2.textContent = res.j.stars;
+          }
+          bootstrap.Modal.getInstance(giftModalEl).hide();
+        });
+    });
+  });
+
+  /* Real-time WebSocket listeners */
+  window.addEventListener('fm:message:new', function (e) {
+    var d = e.detail;
+    if (!d || !d.message) return;
+    if (d.message.conversationId === CONV_ID) {
+      appendMessageToDom(d.message);
+    }
+    var item = document.querySelector('.conv-item[data-conv-id="' + d.message.conversationId + '"]');
+    if (item) {
+      var prev = item.querySelector('[data-conv-preview]');
+      if (prev) prev.textContent = d.preview || '';
+    }
+  });
+
+  window.addEventListener('fm:message:deleted', function (e) {
+    if (e.detail && e.detail.conversationId === CONV_ID) markDeletedInDom(e.detail.messageId);
+  });
+
+  window.addEventListener('fm:message:reactions', function (e) {
+    if (e.detail && e.detail.conversationId === CONV_ID) {
+      var box = document.querySelector('[data-reactions-for="' + e.detail.messageId + '"]');
+      if (box) renderReactions(box, e.detail.messageId, e.detail.reactions);
+    }
+  });
+
+  var remoteTypingTimeout = null;
+  window.addEventListener('fm:typing', function (e) {
+    var d = e.detail;
+    if (!d || d.conversationId !== CONV_ID || d.userId === ME_ID) return;
+    if (d.isTyping) {
+      typingEl.textContent = (IS_GROUP ? d.userName + ' ' : '') + TXT_TYPING;
+      typingEl.classList.remove('d-none');
+      if (subtitleEl) subtitleEl.classList.add('d-none');
+      clearTimeout(remoteTypingTimeout);
+      remoteTypingTimeout = setTimeout(function () {
+        typingEl.classList.add('d-none');
+        if (subtitleEl) subtitleEl.classList.remove('d-none');
+      }, 2800);
+    } else {
+      typingEl.classList.add('d-none');
+      if (subtitleEl) subtitleEl.classList.remove('d-none');
+    }
+  });
+
+  window.addEventListener('fm:read', function (e) {
+    var d = e.detail;
+    if (!d || d.conversationId !== CONV_ID) return;
+    document.querySelectorAll('[data-read-tick]').forEach(function (el) {
+      if (Number(el.dataset.readTick) <= d.lastReadMessageId) {
+        el.className = 'bi bi-check2-all text-primary';
+      }
+    });
+  });
+
+  window.addEventListener('fm:presence', function (e) {
+    var d = e.detail;
+    if (!d) return;
+    if (!IS_GROUP && d.userId === OTHER_ID) {
+      var dot = document.getElementById('headOnlineDot');
+      if (dot) dot.classList.toggle('d-none', !d.online);
+      if (subtitleEl) subtitleEl.textContent = d.online ? <%- JSON.stringify(__('Online')) %> : '';
+    }
+  });
+})();
+</script>
+
+<%- include('../../partials/front-bottom') %>
