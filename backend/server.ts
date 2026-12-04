@@ -10,6 +10,7 @@ import { closeDatabase, isDbEnabled, PgSessionStore } from './db.js';
 import { attachLocals } from './middleware.js';
 import { realtime } from './realtime.js';
 import { adminRouter } from './routes/admin.js';
+import { apiRouter } from './routes/api.js';
 import { authRouter } from './routes/auth.js';
 import { frontRouter } from './routes/front.js';
 import { isAppDevMode, securityHeaders } from './security.js';
@@ -44,12 +45,15 @@ async function startServer(): Promise<void> {
 
   app.use(securityHeaders);
   app.use(cookieParser());
-  app.use(express.urlencoded({ extended: true, limit: '2mb' }));
-  app.use(express.json({ limit: '2mb' }));
+  app.use(express.urlencoded({ extended: true, limit: '4mb' }));
+  app.use(express.json({ limit: '4mb' }));
 
   // Static assets from frontend/public/
   app.use(express.static(path.join(process.cwd(), 'frontend', 'public')));
   app.use('/storage', express.static(path.join(process.cwd(), 'frontend', 'public', 'uploads')));
+
+  // Flutter / Mobile REST API v1 (Bearer token authenticated)
+  app.use('/api/v1', apiRouter);
 
   app.use(sessionMiddleware);
   app.use(attachLocals);
@@ -76,7 +80,7 @@ async function startServer(): Promise<void> {
       id: '/',
       name: fullName,
       short_name: shortName || 'Messenger',
-      description: 'Private real-time family messenger with stories, encrypted OTP login, and group chats.',
+      description: 'Private real-time family messenger with stories, video calls, cinema, and group chats.',
       start_url: '/',
       scope: '/',
       display: 'standalone',
@@ -85,30 +89,10 @@ async function startServer(): Promise<void> {
       background_color: '#ffffff',
       categories: ['social', 'communication'],
       icons: [
-        {
-          src: '/pwa-192x192.png',
-          sizes: '192x192',
-          type: 'image/png',
-          purpose: 'any',
-        },
-        {
-          src: '/pwa-512x512.png',
-          sizes: '512x512',
-          type: 'image/png',
-          purpose: 'any',
-        },
-        {
-          src: '/pwa-maskable-512x512.png',
-          sizes: '512x512',
-          type: 'image/png',
-          purpose: 'maskable',
-        },
-        {
-          src: '/icon.svg',
-          sizes: 'any',
-          type: 'image/svg+xml',
-          purpose: 'any',
-        },
+        { src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+        { src: '/pwa-512x512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+        { src: '/pwa-maskable-512x512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+        { src: '/icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' },
       ],
     });
   });
@@ -154,13 +138,34 @@ async function startServer(): Promise<void> {
   const wss = new WebSocketServer({ noServer: true });
 
   server.on('upgrade', (req, socket, head) => {
-    const urlPath = (req.url || '').split('?')[0];
+    const rawUrl = req.url || '';
+    const [urlPath, queryStr] = rawUrl.split('?');
     if (urlPath !== '/ws') {
       socket.destroy();
       return;
     }
 
-    // Authenticate upgrade request using the Express session cookie
+    // Support Bearer token in query or Authorization header for Flutter mobile clients
+    const params = new URLSearchParams(queryStr || '');
+    const queryToken = params.get('token');
+    const authHeader = typeof req.headers.authorization === 'string' ? req.headers.authorization : '';
+    const bearerToken = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+    const apiToken = queryToken || bearerToken;
+
+    if (apiToken) {
+      const tokenUser = store.getUserByApiToken(apiToken);
+      if (tokenUser && !tokenUser.isBlocked) {
+        wss.handleUpgrade(req, socket, head, (ws) => {
+          wss.emit('connection', ws, req as Request, tokenUser.id);
+        });
+        return;
+      }
+      socket.write('HTTP/1.1 401 Unauthorized\r\n\r\n');
+      socket.destroy();
+      return;
+    }
+
+    // Fallback to Express session cookie authentication
     const fakeRes = {
       getHeader: () => undefined,
       setHeader: () => undefined,
@@ -190,12 +195,12 @@ async function startServer(): Promise<void> {
         const payload = JSON.parse(String(raw)) as { event?: string; data?: Record<string, unknown> };
         if (!payload || typeof payload.event !== 'string') return;
         const data = payload.data || {};
+        const me = store.getUserById(userId);
 
         if (payload.event === 'typing') {
           const convId = Number(data.conversationId);
           const isTyping = Boolean(data.isTyping);
           if (!store.isParticipant(convId, userId)) return;
-          const sender = store.getUserById(userId);
           const priv = store.getPrivacy(userId);
           const plan = store.getUserPlan(userId);
           const anon = priv.anonymousMode && plan.hasAnonymousMode;
@@ -206,7 +211,7 @@ async function startServer(): Promise<void> {
             () => ({
               conversationId: convId,
               userId,
-              userName: anon ? 'Anonymous' : (sender?.name || 'User'),
+              userName: anon ? 'Anonymous' : (me?.name || 'User'),
               isTyping,
             }),
             userId
@@ -229,6 +234,76 @@ async function startServer(): Promise<void> {
               );
             }
           }
+        } else if (payload.event === 'call:offer') {
+          const convId = Number(data.conversationId);
+          if (!store.isParticipant(convId, userId)) return;
+          const callType = data.callType === 'video' ? 'video' : 'audio';
+          const targetUserId = Number(data.targetUserId) || 0;
+          const out = {
+            conversationId: convId,
+            fromUserId: userId,
+            fromName: me?.name || 'User',
+            fromAvatar: me?.avatar ? '/uploads/' + me.avatar : `/avatar/${userId}`,
+            callType,
+            sdp: data.sdp,
+          };
+          if (targetUserId > 0 && store.isParticipant(convId, targetUserId)) {
+            if (!store.isBlockedBetween(userId, targetUserId)) {
+              realtime.sendToUser(targetUserId, 'call:offer', out);
+            }
+          } else {
+            realtime.broadcastToConversation(convId, 'call:offer', () => out, userId);
+          }
+        } else if (payload.event === 'call:answer') {
+          const convId = Number(data.conversationId);
+          const targetUserId = Number(data.targetUserId);
+          if (!store.isParticipant(convId, userId) || !targetUserId) return;
+          realtime.sendToUser(targetUserId, 'call:answer', {
+            conversationId: convId,
+            fromUserId: userId,
+            sdp: data.sdp,
+          });
+        } else if (payload.event === 'call:ice') {
+          const convId = Number(data.conversationId);
+          const targetUserId = Number(data.targetUserId);
+          if (!store.isParticipant(convId, userId)) return;
+          const out = { conversationId: convId, fromUserId: userId, candidate: data.candidate };
+          if (targetUserId > 0) {
+            realtime.sendToUser(targetUserId, 'call:ice', out);
+          } else {
+            realtime.broadcastToConversation(convId, 'call:ice', () => out, userId);
+          }
+        } else if (payload.event === 'call:reject' || payload.event === 'call:hangup') {
+          const convId = Number(data.conversationId);
+          const targetUserId = Number(data.targetUserId);
+          if (!store.isParticipant(convId, userId)) return;
+          const out = {
+            conversationId: convId,
+            fromUserId: userId,
+            reason: typeof data.reason === 'string' ? data.reason : 'ended',
+          };
+          if (targetUserId > 0) {
+            realtime.sendToUser(targetUserId, payload.event, out);
+          } else {
+            realtime.broadcastToConversation(convId, payload.event, () => out, userId);
+          }
+        } else if (payload.event === 'watch:sync') {
+          const convId = Number(data.conversationId);
+          const videoId = Number(data.videoId);
+          if (!convId || !store.isParticipant(convId, userId)) return;
+          realtime.broadcastToConversation(
+            convId,
+            'watch:sync',
+            () => ({
+              conversationId: convId,
+              videoId,
+              userId,
+              userName: me?.name || 'User',
+              action: typeof data.action === 'string' ? data.action : 'play',
+              currentTime: Number(data.currentTime || 0),
+            }),
+            userId
+          );
         }
       } catch {
         // ignore malformed frames

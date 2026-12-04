@@ -1,8 +1,10 @@
+import crypto from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { initDatabase, isDbEnabled, loadStoreState, saveStoreState } from './db.js';
 import type {
+  ApiToken,
   BlockedUser,
   Contact,
   Conversation,
@@ -25,9 +27,28 @@ import type {
   Subscription,
   User,
   UserPrivacySetting,
+  VideoComment,
+  VideoPost,
 } from './types.js';
 
 export const ALLOWED_REACTION_EMOJIS = ['👍', '❤️', '🔥', '😂', '😮', '😢', '🎉', '🙏', '👏', '🥰', '💯', '🤩'];
+
+export interface BuiltinGif {
+  id: string;
+  label: string;
+  url: string;
+}
+
+export const BUILTIN_GIFS: BuiltinGif[] = [
+  { id: 'fire', label: 'On Fire', url: '/uploads/gifs/fire.svg' },
+  { id: 'heart', label: 'Love Heart', url: '/uploads/gifs/heart.svg' },
+  { id: 'party', label: 'Celebration', url: '/uploads/gifs/party.svg' },
+  { id: 'wave', label: 'Salam Wave', url: '/uploads/gifs/wave.svg' },
+  { id: 'winter', label: 'Snow Vibes', url: '/uploads/gifs/winter.svg' },
+  { id: 'rocket', label: 'To The Moon', url: '/uploads/gifs/rocket.svg' },
+  { id: 'laugh', label: 'Haha', url: '/uploads/gifs/laugh.svg' },
+  { id: 'star', label: 'Superstar', url: '/uploads/gifs/star.svg' },
+];
 
 class InMemoryStore {
   users: User[] = [];
@@ -53,6 +74,9 @@ class InMemoryStore {
   faqs: Faq[] = [];
   starBalances: Map<number, number> = new Map();
   starTransactions: StarTransaction[] = [];
+  videos: VideoPost[] = [];
+  videoComments: VideoComment[] = [];
+  apiTokens: ApiToken[] = [];
 
   private nextIds: Record<string, number> = {};
   private initialized = false;
@@ -142,6 +166,9 @@ class InMemoryStore {
       faqs: this.faqs,
       starBalances: Array.from(this.starBalances.entries()),
       starTransactions: this.starTransactions,
+      videos: this.videos,
+      videoComments: this.videoComments,
+      apiTokens: this.apiTokens,
     };
   }
 
@@ -195,6 +222,7 @@ class InMemoryStore {
     if (Array.isArray(data.messages)) {
       this.messages = (data.messages as Message[]).map((m) => ({
         ...m,
+        editedAt: this.toNullableDate(m.editedAt),
         createdAt: this.toDate(m.createdAt),
         updatedAt: this.toDate(m.updatedAt),
       }));
@@ -274,6 +302,26 @@ class InMemoryStore {
         createdAt: this.toDate(t.createdAt),
       }));
     }
+    if (Array.isArray(data.videos)) {
+      this.videos = (data.videos as VideoPost[]).map((v) => ({
+        ...v,
+        likesUserIds: Array.isArray(v.likesUserIds) ? v.likesUserIds : [],
+        createdAt: this.toDate(v.createdAt),
+      }));
+    }
+    if (Array.isArray(data.videoComments)) {
+      this.videoComments = (data.videoComments as VideoComment[]).map((c) => ({
+        ...c,
+        createdAt: this.toDate(c.createdAt),
+      }));
+    }
+    if (Array.isArray(data.apiTokens)) {
+      this.apiTokens = (data.apiTokens as ApiToken[]).map((t) => ({
+        ...t,
+        createdAt: this.toDate(t.createdAt),
+        lastUsedAt: this.toDate(t.lastUsedAt),
+      }));
+    }
   }
 
   private ensureDemoMedia(): void {
@@ -282,9 +330,43 @@ class InMemoryStore {
       path.join(process.cwd(), 'frontend', 'public', 'uploads', 'attachments'),
       path.join(process.cwd(), 'frontend', 'public', 'uploads', 'avatars'),
       path.join(process.cwd(), 'frontend', 'public', 'uploads', 'settings'),
+      path.join(process.cwd(), 'frontend', 'public', 'uploads', 'music'),
+      path.join(process.cwd(), 'frontend', 'public', 'uploads', 'videos'),
+      path.join(process.cwd(), 'frontend', 'public', 'uploads', 'gifs'),
     ];
     for (const d of dirs) {
       fs.mkdirSync(d, { recursive: true });
+    }
+
+    const gifSpecs: Array<{ file: string; bg1: string; bg2: string; emoji: string; text: string }> = [
+      { file: 'fire.svg', bg1: '#f97316', bg2: '#dc2626', emoji: '🔥', text: 'STREAK!' },
+      { file: 'heart.svg', bg1: '#ec4899', bg2: '#e11d48', emoji: '❤️', text: 'LOVE' },
+      { file: 'party.svg', bg1: '#8b5cf6', bg2: '#06b6d4', emoji: '🎉', text: 'PARTY!' },
+      { file: 'wave.svg', bg1: '#2563eb', bg2: '#0ea5e9', emoji: '👋', text: 'SALAM!' },
+      { file: 'winter.svg', bg1: '#0f172a', bg2: '#0284c7', emoji: '❄️', text: 'WINTER' },
+      { file: 'rocket.svg', bg1: '#4f46e5', bg2: '#9333ea', emoji: '🚀', text: 'BOOST!' },
+      { file: 'laugh.svg', bg1: '#eab308', bg2: '#f97316', emoji: '😂', text: 'HAHA!' },
+      { file: 'star.svg', bg1: '#f59e0b', bg2: '#d97706', emoji: '⭐', text: 'STAR!' },
+    ];
+    for (const g of gifSpecs) {
+      const p = path.join(process.cwd(), 'frontend', 'public', 'uploads', 'gifs', g.file);
+      if (!fs.existsSync(p)) {
+        fs.writeFileSync(
+          p,
+          `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 220">
+  <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="${g.bg1}"/><stop offset="100%" stop-color="${g.bg2}"/></linearGradient></defs>
+  <rect width="220" height="220" rx="34" fill="url(#g)"/>
+  <circle cx="110" cy="94" r="56" fill="rgba(255,255,255,0.14)">
+    <animate attributeName="r" values="52;62;52" dur="1.4s" repeatCount="indefinite"/>
+  </circle>
+  <text x="110" y="106" text-anchor="middle" dominant-baseline="central" font-size="68">${g.emoji}
+    <animateTransform attributeName="transform" type="scale" additive="sum" values="1;1.08;1" dur="1.2s" repeatCount="indefinite"/>
+  </text>
+  <text x="110" y="184" text-anchor="middle" fill="#ffffff" font-family="system-ui, sans-serif" font-size="22" font-weight="800" letter-spacing="2">${g.text}</text>
+</svg>`,
+          'utf-8'
+        );
+      }
     }
 
     // Create two crisp local SVG story posters (including animated SVG snowfall card!)
@@ -410,6 +492,9 @@ class InMemoryStore {
       username: 'mad808',
       phone: '+99362240774',
       email: 'eziz5505@gmail.com',
+      bio: 'Creator of Family Messenger · Private chats, Cinema & Live Calls',
+      verified: true,
+      customMaxFileMb: null,
       passwordHash: adminPasswordHash,
       hasCustomPassword: true,
       avatar: null,
@@ -587,12 +672,18 @@ class InMemoryStore {
     );
 
     // 6. Conversations & Messages
+    const todayIso = now.toISOString().slice(0, 10);
     const conv1: Conversation = {
       id: this.nextId('conversations'),
       type: 'private',
       title: null,
+      description: null,
       avatar: null,
       ownerId: admin.id,
+      streakCount: 5,
+      streakBest: 5,
+      streakLastDate: todayIso,
+      streakOpenedBy: [admin.id, user1.id],
       createdAt: hoursAgo(4),
       updatedAt: minsAgo(3),
     };
@@ -600,8 +691,13 @@ class InMemoryStore {
       id: this.nextId('conversations'),
       type: 'group',
       title: 'Family Group 👨‍👩‍👧‍👦',
+      description: 'Private family lounge for photos, cinema nights, and daily fire streaks.',
       avatar: null,
       ownerId: admin.id,
+      streakCount: 3,
+      streakBest: 7,
+      streakLastDate: todayIso,
+      streakOpenedBy: [admin.id, user2.id],
       createdAt: hoursAgo(10),
       updatedAt: minsAgo(12),
     };
@@ -725,6 +821,44 @@ class InMemoryStore {
         createdAt: hoursAgo(24),
       }
     );
+
+    // 10. Curated Watch / Cinema showcase reels (real uploaded MP4/WebM supported alongside interactive demo reels)
+    const v1: VideoPost = {
+      id: this.nextId('videos'),
+      userId: admin.id,
+      title: 'Winter Night Cinema: Fireplace & Snow',
+      description: 'Cozy winter ambient film loop for family watch parties.',
+      category: 'Film',
+      mediaPath: null,
+      posterTheme: 'linear-gradient(135deg, #0f172a 0%, #1d4ed8 55%, #0ea5e9 100%)',
+      mimeType: 'canvas/film',
+      durationSec: 45,
+      viewsCount: 28,
+      likesUserIds: [admin.id, user1.id, mod.id],
+      createdAt: hoursAgo(6),
+    };
+    const v2: VideoPost = {
+      id: this.nextId('videos'),
+      userId: user1.id,
+      title: 'Family Weekend Highlights Reel',
+      description: 'Vertical TikTok-style story moments from Ashgabat.',
+      category: 'Family',
+      mediaPath: null,
+      posterTheme: 'linear-gradient(135deg, #312e81 0%, #9333ea 52%, #ec4899 100%)',
+      mimeType: 'canvas/reel',
+      durationSec: 30,
+      viewsCount: 19,
+      likesUserIds: [admin.id, user2.id],
+      createdAt: hoursAgo(3),
+    };
+    this.videos.push(v1, v2);
+    this.videoComments.push({
+      id: this.nextId('videoComments'),
+      videoId: v1.id,
+      userId: user1.id,
+      body: 'Love watching this together with snow mode enabled! ❄️🍿',
+      createdAt: hoursAgo(2),
+    });
   }
 
   // Helper queries
@@ -819,6 +953,78 @@ class InMemoryStore {
   getConversationParticipants(conversationId: number): User[] {
     const uids = this.participants.filter((p) => p.conversationId === conversationId).map((p) => p.userId);
     return uids.map((id) => this.getUserById(id)).filter((u): u is User => Boolean(u));
+  }
+
+  getEffectiveMaxFileMb(userId: number): number {
+    const user = this.getUserById(userId);
+    if (user?.customMaxFileMb && user.customMaxFileMb > 0) {
+      return Math.min(2048, user.customMaxFileMb);
+    }
+    return Math.min(2048, this.getUserPlan(userId).maxFileSizeMb);
+  }
+
+  touchConversationStreak(convId: number, actorUserId: number): { changed: boolean; streakCount: number; streakBest: number } {
+    const conv = this.conversations.find((c) => c.id === convId);
+    if (!conv) return { changed: false, streakCount: 0, streakBest: 0 };
+
+    const now = new Date();
+    const today = now.toISOString().slice(0, 10);
+    const y = new Date(now);
+    y.setUTCDate(now.getUTCDate() - 1);
+    const yesterday = y.toISOString().slice(0, 10);
+
+    let changed = false;
+    const prevDate = conv.streakLastDate || null;
+    if (!conv.streakOpenedBy) conv.streakOpenedBy = [];
+
+    if (prevDate === today) {
+      if ((conv.streakCount || 0) === 0) {
+        conv.streakCount = 1;
+        changed = true;
+      }
+      if (!conv.streakOpenedBy.includes(actorUserId)) {
+        conv.streakOpenedBy.push(actorUserId);
+        changed = true;
+      }
+    } else if (prevDate === yesterday) {
+      conv.streakCount = (conv.streakCount || 0) + 1;
+      conv.streakLastDate = today;
+      conv.streakOpenedBy = [actorUserId];
+      changed = true;
+    } else {
+      conv.streakCount = 1;
+      conv.streakLastDate = today;
+      conv.streakOpenedBy = [actorUserId];
+      changed = true;
+    }
+
+    conv.streakBest = Math.max(conv.streakBest || 0, conv.streakCount || 0);
+    return { changed, streakCount: conv.streakCount || 0, streakBest: conv.streakBest || 0 };
+  }
+
+  createApiToken(userId: number, deviceName = 'Flutter App'): string {
+    const token = 'fm_' + crypto.randomBytes(28).toString('hex');
+    const now = new Date();
+    this.apiTokens.push({ token, userId, deviceName: deviceName.slice(0, 60), createdAt: now, lastUsedAt: now });
+    if (this.apiTokens.length > 200) {
+      this.apiTokens = this.apiTokens.slice(-200);
+    }
+    this.scheduleFlush();
+    return token;
+  }
+
+  getUserByApiToken(token: string): User | undefined {
+    const entry = this.apiTokens.find((t) => t.token === token);
+    if (!entry) return undefined;
+    entry.lastUsedAt = new Date();
+    const user = this.getUserById(entry.userId);
+    if (!user || user.isBlocked) return undefined;
+    return user;
+  }
+
+  revokeApiToken(token: string): void {
+    this.apiTokens = this.apiTokens.filter((t) => t.token !== token);
+    this.scheduleFlush();
   }
 }
 

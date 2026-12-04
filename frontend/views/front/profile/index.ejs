@@ -7,14 +7,22 @@
   .pf-tabs a { display:flex; align-items:center; gap:.75rem; padding:.7rem .85rem; border-radius:12px; color:var(--bs-body-color); text-decoration:none; font-weight:500; }
   .pf-tabs a:hover { background:var(--bs-tertiary-bg); }
   .pf-tabs a.active { background:rgba(var(--bs-primary-rgb), .12); color:var(--bs-primary); font-weight:700; }
-  .pf-page { max-width:760px; margin:0 auto; padding:1.5rem 1rem 2.5rem; }
+
+  .pf-page { max-width:820px; margin:0 auto; padding:1.25rem 1rem 3rem; }
+  .pf-hero { border-radius:22px; border:1px solid var(--bs-border-color); background:var(--bs-body-bg); overflow:hidden; margin-bottom:1.25rem; box-shadow:0 8px 24px rgba(0,0,0,.05); }
+  .pf-cover { height:106px; background:linear-gradient(120deg, #2563eb 0%, #7c3aed 55%, #ec4899 100%); position:relative; }
+  .pf-hero-body { padding:0 1.5rem 1.25rem; display:flex; flex-wrap:wrap; align-items:flex-end; gap:1rem; margin-top:-44px; position:relative; }
+  .pf-hero-av { width:92px; height:92px; border-radius:50%; object-fit:cover; border:4px solid var(--bs-body-bg); background:var(--bs-body-bg); box-shadow:0 4px 14px rgba(0,0,0,.18); }
+  .pf-metrics { display:grid; grid-template-columns:repeat(4, 1fr); gap:.5rem; border-top:1px solid var(--bs-border-color); padding:.75rem 1rem; text-align:center; background:var(--bs-tertiary-bg); }
+  @media (max-width:575.98px) { .pf-metrics { grid-template-columns:repeat(2, 1fr); } }
+
   .pf-card { border:1px solid var(--bs-border-color); border-radius:18px; background:var(--bs-body-bg); overflow:hidden; }
-  .pf-head { padding:1.1rem 1.5rem; border-bottom:1px solid var(--bs-border-color); }
+  .pf-head { padding:1.05rem 1.5rem; border-bottom:1px solid var(--bs-border-color); }
   .pf-body { padding:1.5rem; }
   .pf-foot { display:flex; justify-content:flex-end; padding:1rem 1.5rem; border-top:1px solid var(--bs-border-color); background:var(--bs-tertiary-bg); }
   .pf-pane[hidden] { display:none; }
   .pf-avatar { position:relative; display:inline-block; }
-  .pf-avatar img { width:112px; height:112px; border-radius:50%; object-fit:cover; border:4px solid var(--bs-body-bg); box-shadow:0 4px 14px rgba(0,0,0,.2); }
+  .pf-avatar img { width:108px; height:108px; border-radius:50%; object-fit:cover; border:4px solid var(--bs-body-bg); box-shadow:0 4px 14px rgba(0,0,0,.2); }
   .pf-avatar label { position:absolute; right:2px; bottom:2px; width:36px; height:36px; display:grid; place-items:center; border-radius:50%; background:var(--bs-primary); color:#fff; cursor:pointer; }
   .pf-row { display:flex; align-items:center; justify-content:space-between; gap:1rem; padding:.85rem 0; border-bottom:1px solid var(--bs-border-color); }
   .pf-row:last-child { border-bottom:0; }
@@ -23,6 +31,35 @@
 </style>
 
 <div class="pf-page">
+  <!-- Social Profile Hero Banner -->
+  <div class="pf-hero">
+    <div class="pf-cover"></div>
+    <div class="pf-hero-body">
+      <img src="<%= helpers.getUserAvatarUrl(user.id, user) %>" class="pf-hero-av" alt="<%= user.name %>">
+      <div class="min-w-0 flex-grow-1 pt-2">
+        <div class="d-flex flex-wrap align-items-center gap-2">
+          <h4 class="fw-bold mb-0"><%= user.name %></h4>
+          <% if (user.verified) { %><i class="bi bi-patch-check-fill fm-verified fs-5"></i><% } %>
+          <span class="badge rounded-pill <%= plan.slug !== 'free' ? 'text-bg-warning' : 'text-bg-secondary' %>"><%= plan.name %></span>
+        </div>
+        <div class="small text-body-secondary"><%= user.username ? '@' + user.username : user.phone %></div>
+        <% if (user.bio) { %><p class="small mb-0 mt-1"><%= user.bio %></p><% } %>
+      </div>
+      <% if (privacy.showProfileMusic && privacy.profileMusicUrl) { %>
+        <div class="d-flex align-items-center gap-2 px-3 py-2 rounded-pill bg-primary-subtle text-primary small fw-semibold">
+          <i class="bi bi-music-note-beamed"></i>
+          <span class="text-truncate" style="max-width:160px;"><%= privacy.profileMusicTitle || 'Profile Track' %></span>
+        </div>
+      <% } %>
+    </div>
+    <div class="pf-metrics tabular-nums">
+      <div><div class="fw-bold"><%= stats.contactsCount %></div><small class="text-body-secondary"><%= __('Contacts') %></small></div>
+      <div><div class="fw-bold"><%= stats.storiesCount %></div><small class="text-body-secondary"><%= __('Stories') %></small></div>
+      <div><div class="fw-bold">🔥 <%= stats.streakSum %></div><small class="text-body-secondary"><%= __('Fire Streak') %></small></div>
+      <div><div class="fw-bold"><%= stats.maxUploadMb %> MB</div><small class="text-body-secondary">Max Upload</small></div>
+    </div>
+  </div>
+
   <!-- 1. GENERAL -->
   <section class="pf-pane" id="pane-general">
     <div class="pf-card">
@@ -49,6 +86,10 @@
               <input type="text" name="username" value="<%= user.username || '' %>" maxlength="30" class="form-control" placeholder="username">
             </div>
           </div>
+          <div class="mb-3">
+            <label class="form-label fw-semibold"><%= __('Bio') %></label>
+            <textarea name="bio" rows="2" maxlength="220" class="form-control" placeholder="Tell friends about your vibe, music taste, or channel..."><%= user.bio || '' %></textarea>
+          </div>
           <div>
             <label class="form-label fw-semibold"><%= __('Phone Number') %></label>
             <input type="text" class="form-control" value="<%= user.phone %>" disabled readonly>
@@ -62,7 +103,65 @@
     </div>
   </section>
 
-  <!-- 2. PRIVACY -->
+  <!-- 2. PROFILE MUSIC -->
+  <section class="pf-pane" id="pane-music" hidden>
+    <div class="pf-card">
+      <div class="pf-head d-flex align-items-center justify-content-between">
+        <h5 class="fw-bold m-0"><i class="bi bi-music-note-beamed text-primary me-2"></i><%= __('Profile Music') %></h5>
+        <span class="badge <%= plan.canSetProfileMusic ? 'text-bg-success' : 'text-bg-warning' %> rounded-pill">
+          <%= plan.canSetProfileMusic ? 'Unlocked' : 'PLUS / PRO' %>
+        </span>
+      </div>
+      <div class="pf-body">
+        <% if (!plan.canSetProfileMusic) { %>
+          <div class="alert alert-warning d-flex align-items-center justify-content-between gap-2">
+            <div class="small">Profile Music requires Plus or Pro plan so friends can hear your vibe when opening your card.</div>
+            <a href="/subscriptions" class="btn btn-sm btn-warning rounded-pill fw-bold flex-shrink-0">Upgrade</a>
+          </div>
+        <% } %>
+
+        <% if (privacy.profileMusicUrl) { %>
+          <div class="p-3 rounded-4 bg-body-tertiary border mb-4">
+            <div class="d-flex align-items-center justify-content-between mb-2">
+              <div>
+                <div class="fw-bold"><%= privacy.profileMusicTitle || 'Profile Track' %></div>
+                <small class="text-body-secondary"><%= privacy.profileMusicArtist || user.name %></small>
+              </div>
+              <form action="/profile/music?_csrf=<%= encodeURIComponent(csrfToken) %>" method="POST" class="m-0">
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                <input type="hidden" name="remove_music" value="1">
+                <button type="submit" class="btn btn-sm btn-outline-danger rounded-pill"><i class="bi bi-trash me-1"></i>Remove</button>
+              </form>
+            </div>
+            <audio controls class="w-100" src="<%= helpers.storageUrl(privacy.profileMusicUrl) %>"></audio>
+          </div>
+        <% } %>
+
+        <form action="/profile/music?_csrf=<%= encodeURIComponent(csrfToken) %>" method="POST" enctype="multipart/form-data">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <div class="row g-3 mb-3">
+            <div class="col-md-6">
+              <label class="form-label small fw-semibold">Track Title</label>
+              <input type="text" name="music_title" class="form-control" maxlength="80" value="<%= privacy.profileMusicTitle || '' %>" placeholder="Midnight Breeze" <%= plan.canSetProfileMusic ? '' : 'disabled' %>>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label small fw-semibold">Artist</label>
+              <input type="text" name="music_artist" class="form-control" maxlength="80" value="<%= privacy.profileMusicArtist || '' %>" placeholder="<%= user.name %>" <%= plan.canSetProfileMusic ? '' : 'disabled' %>>
+            </div>
+          </div>
+          <div class="mb-3">
+            <label class="form-label small fw-semibold">Upload Audio File (MP3, WAV, OGG, M4A · Max 25 MB)</label>
+            <input type="file" name="music_file" class="form-control" accept="audio/*" <%= plan.canSetProfileMusic ? '' : 'disabled' %>>
+          </div>
+          <button type="submit" class="btn btn-primary rounded-pill px-4 fw-bold" <%= plan.canSetProfileMusic ? '' : 'disabled' %>>
+            <i class="bi bi-disc me-1"></i>Save Profile Music
+          </button>
+        </form>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. PRIVACY -->
   <section class="pf-pane" id="pane-privacy" hidden>
     <div class="pf-card">
       <div class="pf-head"><h5 class="fw-bold m-0"><i class="bi bi-shield-lock text-primary me-2"></i><%= __('Privacy Settings') %></h5></div>
@@ -102,9 +201,9 @@
     </div>
   </section>
 
-  <!-- 3. SECURITY -->
+  <!-- 4. SECURITY & FLUTTER API -->
   <section class="pf-pane" id="pane-security" hidden>
-    <div class="pf-card">
+    <div class="pf-card mb-4">
       <div class="pf-head"><h5 class="fw-bold m-0"><i class="bi bi-key text-danger me-2"></i><%= __('Security') %></h5></div>
       <form action="/profile/update?_csrf=<%= encodeURIComponent(csrfToken) %>" method="POST" enctype="multipart/form-data">
         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
@@ -125,9 +224,48 @@
         </div>
       </form>
     </div>
+
+    <div class="pf-card">
+      <div class="pf-head d-flex align-items-center justify-content-between">
+        <h5 class="fw-bold m-0"><i class="bi bi-phone text-primary me-2"></i>Flutter Mobile API &amp; Bearer Tokens</h5>
+        <span class="badge text-bg-primary rounded-pill">REST /v1 + WS</span>
+      </div>
+      <div class="pf-body">
+        <p class="small text-body-secondary mb-3">
+          Connect your Flutter mobile app via <code>Authorization: Bearer &lt;token&gt;</code> against <code>/api/v1/*</code> and WebSocket <code>/ws?token=&lt;token&gt;</code>.
+        </p>
+        <form action="/profile/api-token" method="POST" class="d-flex gap-2 mb-3">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <input type="hidden" name="action" value="create">
+          <input type="text" name="device_name" class="form-control form-control-sm" placeholder="Device label (e.g. Flutter Android)" maxlength="50" required>
+          <button type="submit" class="btn btn-primary btn-sm rounded-pill px-3 flex-shrink-0 fw-semibold">Generate Token</button>
+        </form>
+
+        <% if (myTokens.length === 0) { %>
+          <div class="small text-body-secondary fst-italic">No active API tokens yet.</div>
+        <% } else { %>
+          <div class="list-group list-group-flush border rounded-3 overflow-hidden">
+            <% for (const tk of myTokens) { %>
+              <div class="list-group-item d-flex flex-wrap align-items-center justify-content-between gap-2">
+                <div class="min-w-0">
+                  <div class="fw-semibold small"><%= tk.deviceName %></div>
+                  <code class="small text-break"><%= tk.token %></code>
+                </div>
+                <form action="/profile/api-token" method="POST" class="m-0">
+                  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                  <input type="hidden" name="action" value="revoke">
+                  <input type="hidden" name="token" value="<%= tk.token %>">
+                  <button type="submit" class="btn btn-sm btn-outline-danger rounded-pill">Revoke</button>
+                </form>
+              </div>
+            <% } %>
+          </div>
+        <% } %>
+      </div>
+    </div>
   </section>
 
-  <!-- 4. STARS -->
+  <!-- 5. STARS -->
   <section class="pf-pane" id="pane-stars" hidden>
     <div class="pf-card">
       <div class="pf-head d-flex align-items-center justify-content-between">
@@ -158,7 +296,7 @@
 <script>
 (function () {
   var links = document.querySelectorAll('#pfTabs [data-tab]');
-  var panes = { general: 'pane-general', privacy: 'pane-privacy', security: 'pane-security', stars: 'pane-stars' };
+  var panes = { general: 'pane-general', music: 'pane-music', privacy: 'pane-privacy', security: 'pane-security', stars: 'pane-stars' };
   function show(name) {
     if (!panes[name]) name = 'general';
     Object.keys(panes).forEach(function (k) { document.getElementById(panes[k]).hidden = k !== name; });

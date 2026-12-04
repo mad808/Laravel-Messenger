@@ -128,6 +128,8 @@ export function serializeMessageForViewer(msg: Message, viewerId: number, t: (k:
     bodyHtml: msg.isDeleted || !msg.body ? '' : linkifySafe(msg.body),
     type: msg.type,
     isDeleted: msg.isDeleted,
+    isEdited: Boolean(msg.editedAt && !msg.isDeleted),
+    editedAt: msg.editedAt ? msg.editedAt.toISOString() : null,
     attachments,
     reactions: Array.from(reactionMap.values()),
     replyTo,
@@ -214,7 +216,12 @@ export function populateLocals(req: Request, res: Response): void {
   };
 }
 
-export function createUploader(subFolder: string, maxMb: number, allowedMimes?: string[]) {
+const BLOCKED_UPLOAD_EXTS = new Set([
+  '.html', '.htm', '.xhtml', '.svg', '.js', '.mjs', '.cjs', '.ts',
+  '.php', '.phtml', '.exe', '.msi', '.bat', '.cmd', '.sh', '.bash', '.dll',
+]);
+
+export function createUploader(subFolder: string, maxMb: number, allowedMimes?: string[], allowBlockedExts = false) {
   const dest = path.join(process.cwd(), 'frontend', 'public', 'uploads', subFolder);
   fs.mkdirSync(dest, { recursive: true });
 
@@ -231,6 +238,10 @@ export function createUploader(subFolder: string, maxMb: number, allowedMimes?: 
     storage,
     limits: { fileSize: maxMb * 1024 * 1024 },
     fileFilter: (_req, file, cb) => {
+      const ext = path.extname(file.originalname || '').toLowerCase();
+      if (!allowBlockedExts && BLOCKED_UPLOAD_EXTS.has(ext)) {
+        return cb(new Error('This file extension is blocked for security.'));
+      }
       if (allowedMimes && allowedMimes.length > 0) {
         const mime = (file.mimetype || '').toLowerCase();
         const ok = allowedMimes.some((m) => (m.endsWith('/*') ? mime.startsWith(m.slice(0, -1)) : mime === m));

@@ -1,5 +1,5 @@
 <div class="conv-head">
-  <span><%= __('Chats') %> <span class="badge text-bg-secondary rounded-pill ms-1"><%= conversations.length %></span></span>
+  <span><%= __('Chats') %> · <span class="tabular-nums"><%= conversations.length %></span></span>
   <div class="d-flex gap-1">
     <button type="button" class="conv-new" data-bs-toggle="modal" data-bs-target="#newChatModal" title="<%= __('New Chat') %>">
       <i class="bi bi-plus-lg"></i>
@@ -36,8 +36,11 @@
       </div>
       <div class="min-w-0 flex-grow-1">
         <div class="d-flex justify-content-between align-items-baseline gap-2">
-          <span class="conv-title text-truncate"><%= c.title %></span>
-          <small class="conv-time" data-conv-time><%= helpers.formatListTime(last ? last.createdAt : c.updatedAt) %></small>
+          <span class="conv-title text-truncate">
+            <%= c.title %>
+            <% if (c.streakCount > 0) { %><span class="fm-streak ms-1" data-conv-streak="<%= c.id %>" title="<%= __('Fire Streak') %>">🔥<%= c.streakCount %></span><% } %>
+          </span>
+          <small class="conv-time tabular-nums" data-conv-time><%= helpers.formatListTime(last ? last.createdAt : c.updatedAt) %></small>
         </div>
         <div class="d-flex align-items-center justify-content-between gap-2">
           <div class="conv-preview text-truncate" data-conv-preview>

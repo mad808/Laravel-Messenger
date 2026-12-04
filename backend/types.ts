@@ -8,6 +8,9 @@ export interface User {
   username: string | null;
   phone: string;
   email: string | null;
+  bio?: string | null;
+  verified?: boolean;
+  customMaxFileMb?: number | null;
   passwordHash: string;
   hasCustomPassword: boolean;
   avatar: string | null;
@@ -29,6 +32,8 @@ export interface UserPrivacySetting {
   hideReadReceipts: boolean;
   anonymousMode: boolean;
   profileMusicUrl: string | null;
+  profileMusicTitle?: string | null;
+  profileMusicArtist?: string | null;
   showProfileMusic: boolean;
   hidePhoneNumber: boolean;
   hideStoriesFromNonContacts: boolean;
@@ -97,8 +102,13 @@ export interface Conversation {
   id: number;
   type: 'private' | 'group' | 'channel';
   title: string | null;
+  description?: string | null;
   avatar: string | null;
   ownerId: number;
+  streakCount?: number;
+  streakBest?: number;
+  streakLastDate?: string | null;
+  streakOpenedBy?: number[];
   createdAt: Date;
   updatedAt: Date;
 }
@@ -128,6 +138,7 @@ export interface Message {
   type: 'text' | 'photo' | 'video' | 'audio' | 'gif' | 'file';
   replyToId: number | null;
   isDeleted: boolean;
+  editedAt?: Date | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -157,6 +168,8 @@ export interface Story {
   mediaPath: string;
   type: 'image' | 'video' | 'gif';
   caption: string | null;
+  isArchived?: boolean;
+  likesUserIds?: number[];
   expiresAt: Date;
   createdAt: Date;
 }
@@ -166,6 +179,37 @@ export interface StoryView {
   storyId: number;
   viewerId: number;
   viewedAt: Date;
+}
+
+export interface VideoPost {
+  id: number;
+  userId: number;
+  title: string;
+  description: string | null;
+  category: 'Film' | 'Reels' | 'Family' | 'Music' | 'Travel';
+  mediaPath: string | null;
+  posterTheme?: string;
+  mimeType: string;
+  durationSec: number;
+  viewsCount: number;
+  likesUserIds: number[];
+  createdAt: Date;
+}
+
+export interface VideoComment {
+  id: number;
+  videoId: number;
+  userId: number;
+  body: string;
+  createdAt: Date;
+}
+
+export interface ApiToken {
+  token: string;
+  userId: number;
+  deviceName: string;
+  createdAt: Date;
+  lastUsedAt: Date;
 }
 
 export interface Contact {

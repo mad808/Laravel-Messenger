@@ -6,36 +6,87 @@
   </a>
 </div>
 
-<div class="card shadow-sm" style="max-width: 640px;">
+<div class="card shadow-sm" style="max-width: 720px;">
   <div class="card-header bg-transparent fw-bold"><%= __('Edit User Details') %> — <%= target.name %></div>
   <div class="card-body">
     <form action="/admin/users/<%= target.id %>/update" method="POST">
       <input type="hidden" name="_csrf" value="<%= csrfToken %>">
 
-      <div class="mb-3">
-        <label class="form-label small fw-semibold"><%= __('Full Name') %></label>
-        <input type="text" name="name" class="form-control" value="<%= target.name %>" required>
+      <div class="row g-3 mb-3">
+        <div class="col-md-6">
+          <label class="form-label small fw-semibold"><%= __('Full Name') %></label>
+          <input type="text" name="name" class="form-control" value="<%= target.name %>" required>
+        </div>
+        <div class="col-md-6">
+          <label class="form-label small fw-semibold"><%= __('Phone Number') %></label>
+          <input type="text" name="phone" class="form-control" value="<%= target.phone %>" required>
+        </div>
+      </div>
+
+      <div class="row g-3 mb-3">
+        <div class="col-md-6">
+          <label class="form-label small fw-semibold"><%= __('Username') %></label>
+          <input type="text" name="username" class="form-control" value="<%= target.username || '' %>" placeholder="username">
+        </div>
+        <div class="col-md-6">
+          <label class="form-label small fw-semibold"><%= __('Email') %></label>
+          <input type="email" name="email" class="form-control" value="<%= target.email || '' %>">
+        </div>
       </div>
 
       <div class="mb-3">
-        <label class="form-label small fw-semibold"><%= __('Phone Number') %></label>
-        <input type="text" name="phone" class="form-control" value="<%= target.phone %>" required>
+        <label class="form-label small fw-semibold"><%= __('Bio') %></label>
+        <textarea name="bio" rows="2" maxlength="220" class="form-control"><%= target.bio || '' %></textarea>
       </div>
 
       <div class="mb-3">
-        <label class="form-label small fw-semibold"><%= __('Username') %></label>
-        <input type="text" name="username" class="form-control" value="<%= target.username || '' %>" placeholder="username">
-      </div>
-
-      <div class="mb-3">
-        <label class="form-label small fw-semibold"><%= __('Email') %></label>
-        <input type="email" name="email" class="form-control" value="<%= target.email || '' %>">
-      </div>
-
-      <div class="mb-4">
         <label class="form-label small fw-semibold"><%= __('New Password (leave blank to keep current)') %></label>
         <input type="password" name="password" class="form-control" minlength="6" autocomplete="new-password">
       </div>
+
+      <% if (user.role === 'admin') { %>
+        <hr class="my-4">
+        <h6 class="fw-bold mb-3 text-primary">Admin Privileges, Plan &amp; Limits</h6>
+
+        <div class="row g-3 mb-3">
+          <div class="col-md-4">
+            <label class="form-label small fw-semibold"><%= __('Role') %></label>
+            <select name="role" class="form-select" <%= target.id === user.id ? 'disabled' : '' %>>
+              <option value="user" <%= target.role === 'user' ? 'selected' : '' %>>user</option>
+              <option value="moderator" <%= target.role === 'moderator' ? 'selected' : '' %>>moderator</option>
+              <option value="admin" <%= target.role === 'admin' ? 'selected' : '' %>>admin</option>
+            </select>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label small fw-semibold"><%= __('Subscription Plan') %></label>
+            <select name="plan" class="form-select">
+              <% for (const p of plans) { %>
+                <option value="<%= p.slug %>" <%= target.plan === p.slug ? 'selected' : '' %>><%= p.name %></option>
+              <% } %>
+            </select>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label small fw-semibold">Plan Duration (Days)</label>
+            <input type="number" name="duration_days" class="form-control" min="1" value="365">
+          </div>
+        </div>
+
+        <div class="row g-3 mb-3">
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">Custom Max Upload MB (blank = plan default)</label>
+            <input type="number" name="custom_max_file_mb" class="form-control" min="0" max="2048" value="<%= target.customMaxFileMb || '' %>" placeholder="e.g. 250">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">Set Exact Star Balance</label>
+            <input type="number" name="set_stars" class="form-control" min="0" value="<%= stars %>">
+          </div>
+        </div>
+
+        <div class="form-check form-switch mb-4">
+          <input class="form-check-input" type="checkbox" name="verified" value="1" id="editVerified" <%= target.verified ? 'checked' : '' %>>
+          <label class="form-check-label small fw-semibold" for="editVerified">Verified Checkmark Badge</label>
+        </div>
+      <% } %>
 
       <button type="submit" class="btn btn-primary rounded-pill px-4 fw-semibold">
         <i class="bi bi-check-lg me-1"></i><%= __('Save Changes') %>

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 220">
+  <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#2563eb"/><stop offset="100%" stop-color="#0ea5e9"/></linearGradient></defs>
+  <rect width="220" height="220" rx="34" fill="url(#g)"/>
+  <circle cx="110" cy="94" r="56" fill="rgba(255,255,255,0.14)">
+    <animate attributeName="r" values="52;62;52" dur="1.4s" repeatCount="indefinite"/>
+  </circle>
+  <text x="110" y="106" text-anchor="middle" dominant-baseline="central" font-size="68">👋
+    <animateTransform attributeName="transform" type="scale" additive="sum" values="1;1.08;1" dur="1.2s" repeatCount="indefinite"/>
+  </text>
+  <text x="110" y="184" text-anchor="middle" fill="#ffffff" font-family="system-ui, sans-serif" font-size="22" font-weight="800" letter-spacing="2">SALAM!</text>
+</svg>

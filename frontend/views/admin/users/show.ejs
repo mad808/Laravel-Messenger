@@ -16,20 +16,29 @@
     <div class="card shadow-sm mb-4">
       <div class="card-body text-center p-4">
         <img src="<%= helpers.getUserAvatarUrl(user.id, target) %>" class="rounded-circle object-fit-cover border shadow-sm mb-3" width="96" height="96" alt="">
-        <h5 class="fw-bold mb-1"><%= target.name %></h5>
-        <div class="text-body-secondary small mb-2"><%= target.username ? '@' + target.username : '—' %> • <%= target.phone %></div>
-        <div class="d-flex justify-content-center gap-2 mb-3">
+        <h5 class="fw-bold mb-1">
+          <%= target.name %>
+          <% if (target.verified) { %><i class="bi bi-patch-check-fill text-primary ms-1"></i><% } %>
+        </h5>
+        <div class="text-body-secondary small mb-2"><%= target.username ? '@' + target.username : '—' %> · <%= target.phone %></div>
+        <div class="d-flex flex-wrap justify-content-center gap-2 mb-3 tabular-nums">
           <span class="badge text-bg-<%= target.role === 'admin' ? 'danger' : (target.role === 'moderator' ? 'info' : 'secondary') %> text-uppercase"><%= target.role %></span>
           <span class="badge text-bg-warning text-uppercase"><%= sub ? sub.plan.name : target.plan %></span>
           <span class="badge text-bg-light border text-body"><i class="bi bi-stars text-warning me-1"></i><%= stars %> <%= __('Stars') %></span>
+          <span class="badge text-bg-info bg-opacity-25 text-info-emphasis">Max <%= maxUploadMb %> MB</span>
         </div>
         <% if (target.bio) { %>
           <p class="small text-body-secondary mb-3"><%= target.bio %></p>
         <% } %>
         <% if (target.id !== user.id) { %>
-          <form action="/admin/users/<%= target.id %>/block" method="POST">
+          <form action="/admin/users/<%= target.id %>/block" method="POST" class="d-flex flex-column gap-2 align-items-center">
             <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-            <button type="submit" class="btn btn-sm btn-outline-<%= target.isBlocked ? 'success' : 'warning' %> rounded-pill">
+            <% if (!target.isBlocked) { %>
+              <input type="text" name="reason" class="form-control form-control-sm" style="max-width:260px;" placeholder="Block reason (optional)">
+            <% } else if (target.blockReason) { %>
+              <div class="small text-danger">Reason: <%= target.blockReason %></div>
+            <% } %>
+            <button type="submit" class="btn btn-sm btn-outline-<%= target.isBlocked ? 'success' : 'warning' %> rounded-pill px-3">
               <i class="bi bi-<%= target.isBlocked ? 'unlock' : 'slash-circle' %> me-1"></i>
               <%= target.isBlocked ? __('Unblock User') : __('Block User') %>
             </button>
@@ -40,7 +49,7 @@
 
     <% if (user.role === 'admin') { %>
       <div class="card shadow-sm">
-        <div class="card-header bg-transparent fw-bold"><i class="bi bi-gem me-2 text-warning"></i><%= __('Grant Plan & Stars') %></div>
+        <div class="card-header bg-transparent fw-bold"><i class="bi bi-gem me-2 text-warning"></i>Plan, Limits, Verification &amp; Stars</div>
         <div class="card-body">
           <form action="/admin/users/<%= target.id %>/grant" method="POST">
             <input type="hidden" name="_csrf" value="<%= csrfToken %>">
@@ -48,13 +57,27 @@
               <label class="form-label small fw-semibold"><%= __('Subscription Plan') %></label>
               <select name="plan" class="form-select">
                 <% for (const p of plans) { %>
-                  <option value="<%= p.slug %>" <%= target.plan === p.slug ? 'selected' : '' %>><%= p.name %> ($<%= Number(p.price).toFixed(2) %>)</option>
+                  <option value="<%= p.slug %>" <%= target.plan === p.slug ? 'selected' : '' %>><%= p.name %> ($<%= Number(p.price).toFixed(2) %> · <%= p.maxFileSizeMb %>MB)</option>
                 <% } %>
               </select>
             </div>
+            <div class="row g-2 mb-3">
+              <div class="col-6">
+                <label class="form-label small fw-semibold">Duration (Days)</label>
+                <input type="number" name="duration_days" class="form-control" min="1" value="365">
+              </div>
+              <div class="col-6">
+                <label class="form-label small fw-semibold">Custom Max MB</label>
+                <input type="number" name="custom_max_file_mb" class="form-control" min="0" max="2048" value="<%= target.customMaxFileMb || '' %>" placeholder="Plan default">
+              </div>
+            </div>
             <div class="mb-3">
-              <label class="form-label small fw-semibold"><%= __('Add Stars') %></label>
-              <input type="number" name="add_stars" class="form-control" min="0" step="10" placeholder="0">
+              <label class="form-label small fw-semibold">Adjust Stars (+/-)</label>
+              <input type="number" name="add_stars" class="form-control" step="10" placeholder="0 (e.g. 500 or -100)">
+            </div>
+            <div class="form-check form-switch mb-3">
+              <input class="form-check-input" type="checkbox" name="verified" value="1" id="grantVerified" <%= target.verified ? 'checked' : '' %>>
+              <label class="form-check-label small fw-semibold" for="grantVerified">Verified Checkmark</label>
             </div>
             <button type="submit" class="btn btn-primary w-100 rounded-pill fw-semibold">
               <i class="bi bi-check2-circle me-1"></i><%= __('Apply Changes') %>
@@ -78,6 +101,7 @@
           <div class="col-6"><%= __('Hide Stories from Non-Contacts') %>: <strong><%= privacy.hideStoriesFromNonContacts ? 'Yes' : 'No' %></strong></div>
           <div class="col-6"><%= __('Block Screenshots') %>: <strong><%= privacy.blockScreenshots ? 'Yes' : 'No' %></strong></div>
           <div class="col-6"><%= __('Anonymous Mode') %>: <strong><%= privacy.anonymousMode ? 'Yes' : 'No' %></strong></div>
+          <div class="col-6"><%= __('Show Profile Music') %>: <strong><%= privacy.showProfileMusic ? 'Yes' : 'No' %></strong></div>
         </div>
       </div>
     </div>
@@ -85,7 +109,7 @@
     <div class="card shadow-sm">
       <div class="card-header bg-transparent fw-bold"><i class="bi bi-receipt me-2 text-success"></i><%= __('Payment History') %></div>
       <div class="table-responsive">
-        <table class="table table-sm mb-0">
+        <table class="table table-sm mb-0 tabular-nums">
           <thead class="table-light">
             <tr>
               <th><%= __('Plan') %></th>

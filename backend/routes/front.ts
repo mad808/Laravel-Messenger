@@ -1,11 +1,11 @@
 import bcrypt from 'bcryptjs';
 import { Router, type NextFunction, type Request, type Response } from 'express';
-import { ALLOWED_REACTION_EMOJIS, store } from '../store.js';
+import { ALLOWED_REACTION_EMOJIS, BUILTIN_GIFS, store } from '../store.js';
 import {
   createUploader,
+  getDisplayPhone,
   getUserAvatarUrl,
   isSafeRedirectTarget,
-  isUserAnonymousInChat,
   removeUploadedFile,
   serializeMessageForViewer,
   setFlash,
@@ -24,8 +24,8 @@ import type { Conversation, Message } from '../types.js';
 
 export const frontRouter = Router();
 
-const avatarUpload = createUploader('avatars', 5, ['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
-const storyUpload = createUploader('stories', 25, [
+const avatarUpload = createUploader('avatars', 8, ['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
+const storyUpload = createUploader('stories', 80, [
   'image/jpeg',
   'image/png',
   'image/webp',
@@ -33,7 +33,17 @@ const storyUpload = createUploader('stories', 25, [
   'video/mp4',
   'video/webm',
 ]);
-const attachmentUpload = createUploader('attachments', 100);
+const attachmentUpload = createUploader('attachments', 500);
+const videoUpload = createUploader('videos', 500, ['video/mp4', 'video/webm', 'video/quicktime']);
+const musicUpload = createUploader('music', 25, [
+  'audio/mpeg',
+  'audio/mp3',
+  'audio/wav',
+  'audio/ogg',
+  'audio/mp4',
+  'audio/x-m4a',
+  'audio/webm',
+]);
 
 function handleUpload(mw: ReturnType<typeof avatarUpload.single>) {
   return (req: Request, res: Response, next: NextFunction) => {
@@ -83,7 +93,7 @@ frontRouter.get('/language/:locale', (req, res) => {
   res.redirect('/');
 });
 
-// Local SVG initials avatar generator (no external CDN dependency)
+// Local SVG initials avatar generator
 frontRouter.get('/avatar/:id', (req, res) => {
   const id = Number(req.params.id) || 0;
   const target = id > 0 ? store.getUserById(id) : undefined;
@@ -113,7 +123,12 @@ function buildConversationSummaries(meId: number, __: (k: string) => string) {
       const isGroup = c.type !== 'private';
       const participants = store.getConversationParticipants(c.id);
       const otherUser = !isGroup ? participants.find((u) => u.id !== meId) ?? null : null;
-      const title = isGroup ? (c.title || __('Group Chat')) : (otherUser?.name || __('Unknown User'));
+      const contactNick = otherUser
+        ? store.contacts.find((ct) => ct.userId === meId && ct.contactUserId === otherUser.id)?.nickname
+        : null;
+      const title = isGroup
+        ? (c.title || __('Group Chat'))
+        : (contactNick || otherUser?.name || __('Unknown User'));
       const avatarUrl = isGroup
         ? (c.avatar ? storageUrl(c.avatar) : `/avatar/${c.id + 100}`)
         : getUserAvatarUrl(meId, otherUser);
@@ -130,14 +145,42 @@ function buildConversationSummaries(meId: number, __: (k: string) => string) {
         type: c.type,
         isGroup,
         title,
+        description: c.description || null,
         avatarUrl,
         otherUser,
         otherOnline: otherUser ? realtime.isOnline(otherUser.id) : false,
+        streakCount: c.streakCount || 0,
+        streakBest: c.streakBest || 0,
         lastMessage,
         unreadCount,
         updatedAt: c.updatedAt,
       };
     });
+}
+
+function buildActiveStoryPreview(meId: number, __: (k: string) => string) {
+  const now = Date.now();
+  const active = store.stories.filter(
+    (s) => !s.isArchived && s.expiresAt.getTime() > now && (s.userId === meId || !store.getPrivacy(s.userId).hideStoriesFromNonContacts || store.areContacts(meId, s.userId))
+  );
+  const byUser = new Map<number, typeof active>();
+  for (const s of active) {
+    const arr = byUser.get(s.userId) || [];
+    arr.push(s);
+    byUser.set(s.userId, arr);
+  }
+  return Array.from(byUser.entries()).map(([uid, items]) => {
+    const u = store.getUserById(uid);
+    const seenAll = items.every((s) => store.storyViews.some((v) => v.storyId === s.id && v.viewerId === meId));
+    return {
+      userId: uid,
+      mine: uid === meId,
+      name: uid === meId ? __('You') : (u?.name || __('Unknown User')),
+      avatar: getUserAvatarUrl(meId, u),
+      count: items.length,
+      seenAll,
+    };
+  });
 }
 
 // Home / Chats
@@ -160,15 +203,20 @@ frontRouter.get('/', (req, res) => {
     }
   }
 
+  const storyRings = buildActiveStoryPreview(meId, __);
+  const maxUploadMb = store.getEffectiveMaxFileMb(meId);
+
   res.render('front/home/index', {
     title: __('Chats'),
     conversations,
     contactUsers,
     existingPrivate,
+    storyRings,
+    maxUploadMb,
   });
 });
 
-frontRouter.get('/conversations', requireAuth, (req, res) => {
+frontRouter.get('/conversations', requireAuth, (_req, res) => {
   res.redirect('/');
 });
 
@@ -180,6 +228,7 @@ frontRouter.post('/conversations/create', requireAuth, requireCsrf, (req, res) =
 
   if (chatType === 'group') {
     const title = String(req.body?.title || '').trim().slice(0, 80);
+    const description = String(req.body?.description || '').trim().slice(0, 200) || null;
     const rawMembers = Array.isArray(req.body?.member_ids)
       ? req.body.member_ids
       : req.body?.member_ids
@@ -203,8 +252,13 @@ frontRouter.post('/conversations/create', requireAuth, requireCsrf, (req, res) =
       id: store.nextId('conversations'),
       type: 'group',
       title,
+      description,
       avatar: null,
       ownerId: meId,
+      streakCount: 1,
+      streakBest: 1,
+      streakLastDate: now.toISOString().slice(0, 10),
+      streakOpenedBy: [meId],
       createdAt: now,
       updatedAt: now,
     };
@@ -244,8 +298,13 @@ frontRouter.post('/conversations/create', requireAuth, requireCsrf, (req, res) =
     id: store.nextId('conversations'),
     type: 'private',
     title: null,
+    description: null,
     avatar: null,
     ownerId: meId,
+    streakCount: 1,
+    streakBest: 1,
+    streakLastDate: now.toISOString().slice(0, 10),
+    streakOpenedBy: [meId],
     createdAt: now,
     updatedAt: now,
   };
@@ -268,9 +327,30 @@ frontRouter.get('/conversations/:id', requireAuth, (req, res) => {
     return res.status(403).render('errors/403', { title: '403 Forbidden' });
   }
 
-  const participants = store.getConversationParticipants(convId);
+  const participants = store.getConversationParticipants(convId).map((u) => {
+    const part = store.participants.find((p) => p.conversationId === convId && p.userId === u.id);
+    const priv = store.getPrivacy(u.id);
+    return {
+      ...u,
+      chatRole: part?.role || 'member',
+      online: realtime.isOnline(u.id),
+      music: priv.showProfileMusic && priv.profileMusicUrl
+        ? { url: storageUrl(priv.profileMusicUrl), title: priv.profileMusicTitle || 'Profile Track', artist: priv.profileMusicArtist || u.name }
+        : null,
+    };
+  });
+
   const isGroup = conversation.type !== 'private';
   const otherUser = !isGroup ? participants.find((u) => u.id !== meId) ?? null : null;
+  const contactRecord = otherUser
+    ? store.contacts.find((ct) => ct.userId === meId && ct.contactUserId === otherUser.id)
+    : null;
+  const displayTitle = isGroup
+    ? (conversation.title || __('Group Chat'))
+    : (contactRecord?.nickname || otherUser?.name || __('Unknown User'));
+
+  const myPart = store.participants.find((p) => p.conversationId === convId && p.userId === meId);
+  const canEditGroup = isGroup && (myPart?.role === 'owner' || myPart?.role === 'admin');
 
   const rawMessages = store.messages
     .filter((m) => m.conversationId === convId)
@@ -279,17 +359,14 @@ frontRouter.get('/conversations/:id', requireAuth, (req, res) => {
   // Mark messages read unless user hides read receipts
   const myPrivacy = store.getPrivacy(meId);
   const latestMsg = rawMessages[rawMessages.length - 1];
-  if (latestMsg) {
-    const myPart = store.participants.find((p) => p.conversationId === convId && p.userId === meId);
-    if (myPart && latestMsg.id > myPart.lastReadMessageId) {
-      myPart.lastReadMessageId = latestMsg.id;
-      if (!myPrivacy.hideReadReceipts) {
-        realtime.broadcastToConversation(convId, 'read', () => ({
-          conversationId: convId,
-          userId: meId,
-          lastReadMessageId: latestMsg.id,
-        }), meId);
-      }
+  if (latestMsg && myPart && latestMsg.id > myPart.lastReadMessageId) {
+    myPart.lastReadMessageId = latestMsg.id;
+    if (!myPrivacy.hideReadReceipts) {
+      realtime.broadcastToConversation(convId, 'read', () => ({
+        conversationId: convId,
+        userId: meId,
+        lastReadMessageId: latestMsg.id,
+      }), meId);
     }
   }
 
@@ -320,34 +397,204 @@ frontRouter.get('/conversations/:id', requireAuth, (req, res) => {
     }
   }
 
-  const myPlan = store.getUserPlan(meId);
   const gifts = store.gifts.filter((g) => g.isActive).sort((a, b) => a.starCost - b.starCost || a.id - b.id);
   const conversations = buildConversationSummaries(meId, __);
   const isBlockedByMe = otherUser ? store.isBlockedBy(meId, otherUser.id) : false;
   const isBlockedBetween = otherUser ? store.isBlockedBetween(meId, otherUser.id) : false;
 
+  // Contacts available to add to group
+  const participantIds = new Set(participants.map((p) => p.id));
+  const addableContacts = store.contacts
+    .filter((c) => c.userId === meId && !participantIds.has(c.contactUserId))
+    .map((c) => store.getUserById(c.contactUserId))
+    .filter((u): u is NonNullable<typeof u> => Boolean(u && !u.isBlocked));
+
   res.render('front/conversations/show', {
-    title: isGroup ? (conversation.title || __('Group Chat')) : (otherUser?.name || __('Unknown User')),
+    title: displayTitle,
     conversation,
     conversations,
     participants,
+    addableContacts,
+    canEditGroup,
     isGroup,
     otherUser,
     otherOnline,
+    contactNickname: contactRecord?.nickname || '',
     subtitle,
     messages,
     otherReadUpTo,
     gifts,
+    gifs: BUILTIN_GIFS,
     allowedEmojis: ALLOWED_REACTION_EMOJIS,
-    maxUploadMb: myPlan.maxFileSizeMb,
+    maxUploadMb: store.getEffectiveMaxFileMb(meId),
     blockScreenshots,
     isBlockedByMe,
     isBlockedBetween,
     myStars: store.getStarBalance(meId),
+    streakCount: conversation.streakCount || 0,
+    streakBest: conversation.streakBest || 0,
   });
 });
 
-// Send message (supports instant JSON AJAX + standard POST)
+// Edit Group Chat (Telegram-style: title, description, group avatar)
+frontRouter.post('/conversations/:id/update', requireAuth, handleUpload(avatarUpload.single('avatar')), (req, res) => {
+  const meId = req.session.userId!;
+  const convId = Number(req.params.id);
+  const conv = store.conversations.find((c) => c.id === convId);
+  const myPart = store.participants.find((p) => p.conversationId === convId && p.userId === meId);
+
+  if (!conv || conv.type === 'private' || !myPart || (myPart.role !== 'owner' && myPart.role !== 'admin')) {
+    if (req.file) removeUploadedFile(req.file.path);
+    setFlash(req, 'error', 'Only group admins can edit group details.');
+    return res.redirect(`/conversations/${convId}`);
+  }
+
+  const title = String(req.body?.title || '').trim().slice(0, 80);
+  const description = String(req.body?.description || '').trim().slice(0, 200) || null;
+  if (title) conv.title = title;
+  conv.description = description;
+  if (req.file) {
+    if (conv.avatar) removeUploadedFile(conv.avatar);
+    conv.avatar = `avatars/${req.file.filename}`;
+  }
+  conv.updatedAt = new Date();
+
+  realtime.broadcastToConversation(convId, 'conversation:updated', () => ({
+    conversationId: convId,
+    title: conv.title,
+    description: conv.description,
+    avatar: conv.avatar ? storageUrl(conv.avatar) : null,
+  }));
+
+  setFlash(req, 'success', 'Group settings updated.');
+  res.redirect(`/conversations/${convId}`);
+});
+
+// Add / Remove members / Leave Group / Edit Private Contact Nickname
+frontRouter.post('/conversations/:id/members/add', requireAuth, requireCsrf, (req, res) => {
+  const meId = req.session.userId!;
+  const convId = Number(req.params.id);
+  const conv = store.conversations.find((c) => c.id === convId);
+  const myPart = store.participants.find((p) => p.conversationId === convId && p.userId === meId);
+  if (!conv || conv.type === 'private' || !myPart || (myPart.role !== 'owner' && myPart.role !== 'admin')) {
+    setFlash(req, 'error', 'Permission denied.');
+    return res.redirect(`/conversations/${convId}`);
+  }
+  const uid = Number(req.body?.user_id);
+  const target = store.getUserById(uid);
+  if (target && !target.isBlocked && !store.isParticipant(convId, uid)) {
+    store.participants.push({ conversationId: convId, userId: uid, role: 'member', joinedAt: new Date(), lastReadMessageId: 0 });
+    setFlash(req, 'success', `${target.name} added to group.`);
+  }
+  res.redirect(`/conversations/${convId}`);
+});
+
+frontRouter.post('/conversations/:id/members/:uid/remove', requireAuth, requireCsrf, (req, res) => {
+  const meId = req.session.userId!;
+  const convId = Number(req.params.id);
+  const targetUid = Number(req.params.uid);
+  const conv = store.conversations.find((c) => c.id === convId);
+  const myPart = store.participants.find((p) => p.conversationId === convId && p.userId === meId);
+  if (!conv || conv.type === 'private' || !myPart || (myPart.role !== 'owner' && myPart.role !== 'admin') || targetUid === conv.ownerId) {
+    setFlash(req, 'error', 'Cannot remove this member.');
+    return res.redirect(`/conversations/${convId}`);
+  }
+  store.participants = store.participants.filter((p) => !(p.conversationId === convId && p.userId === targetUid));
+  setFlash(req, 'success', 'Member removed.');
+  res.redirect(`/conversations/${convId}`);
+});
+
+frontRouter.post('/conversations/:id/leave', requireAuth, requireCsrf, (req, res) => {
+  const meId = req.session.userId!;
+  const convId = Number(req.params.id);
+  const conv = store.conversations.find((c) => c.id === convId);
+  if (!conv || conv.type === 'private') {
+    return res.redirect('/');
+  }
+  store.participants = store.participants.filter((p) => !(p.conversationId === convId && p.userId === meId));
+  setFlash(req, 'status', 'You left the group.');
+  res.redirect('/');
+});
+
+frontRouter.post('/conversations/:id/nickname', requireAuth, requireCsrf, (req, res) => {
+  const meId = req.session.userId!;
+  const convId = Number(req.params.id);
+  const conv = store.conversations.find((c) => c.id === convId);
+  if (!conv || conv.type !== 'private' || !store.isParticipant(convId, meId)) {
+    return res.redirect(`/conversations/${convId}`);
+  }
+  const other = store.getConversationParticipants(convId).find((u) => u.id !== meId);
+  if (other) {
+    const nickname = String(req.body?.nickname || '').trim().slice(0, 50) || null;
+    const existing = store.contacts.find((c) => c.userId === meId && c.contactUserId === other.id);
+    if (existing) {
+      existing.nickname = nickname;
+    } else if (nickname) {
+      store.contacts.push({
+        id: store.nextId('contacts'),
+        userId: meId,
+        contactUserId: other.id,
+        nickname,
+        createdAt: new Date(),
+      });
+    }
+    setFlash(req, 'success', 'Chat name updated.');
+  }
+  res.redirect(`/conversations/${convId}`);
+});
+
+// Fire Streak Opening / Ignition in Private Chats & Groups
+frontRouter.post('/conversations/:id/fire', requireAuth, requireCsrf, (req, res) => {
+  const meId = req.session.userId!;
+  const me = store.getUserById(meId)!;
+  const __ = res.locals.__;
+  const convId = Number(req.params.id);
+  const wantsJson = Boolean(req.headers.accept?.includes('application/json') || req.xhr);
+
+  const conv = store.conversations.find((c) => c.id === convId);
+  if (!conv || !store.isParticipant(convId, meId)) {
+    return wantsJson ? res.status(403).json({ error: 'Forbidden' }) : res.status(403).render('errors/403', { title: '403' });
+  }
+
+  const streak = store.touchConversationStreak(convId, meId);
+  const now = new Date();
+  const msg: Message = {
+    id: store.nextId('messages'),
+    conversationId: convId,
+    userId: meId,
+    body: `🔥 ${me.name} opened Fire Streak · ${streak.streakCount}d`,
+    type: 'text',
+    replyToId: null,
+    isDeleted: false,
+    createdAt: now,
+    updatedAt: now,
+  };
+  store.messages.push(msg);
+  conv.updatedAt = now;
+
+  realtime.broadcastToConversation(convId, 'conversation:fire', () => ({
+    conversationId: convId,
+    streakCount: streak.streakCount,
+    streakBest: streak.streakBest,
+    byName: me.name,
+  }));
+  realtime.broadcastToConversation(convId, 'message:new', (recipientId) => ({
+    message: serializeMessageForViewer(msg, recipientId, __),
+    preview: msg.body,
+  }));
+
+  if (wantsJson) {
+    return res.json({
+      ok: true,
+      streakCount: streak.streakCount,
+      streakBest: streak.streakBest,
+      message: serializeMessageForViewer(msg, meId, __),
+    });
+  }
+  res.redirect(`/conversations/${convId}`);
+});
+
+// Send message (supports text, file upload with dynamic plan limit, built-in animated GIF stickers)
 frontRouter.post(
   '/conversations/:id/messages',
   requireAuth,
@@ -374,17 +621,20 @@ frontRouter.post(
       }
     }
 
-    const myPlan = store.getUserPlan(meId);
-    if (req.file && req.file.size > myPlan.maxFileSizeMb * 1024 * 1024) {
+    const maxMb = store.getEffectiveMaxFileMb(meId);
+    if (req.file && req.file.size > maxMb * 1024 * 1024) {
       removeUploadedFile(req.file.path);
-      const errMsg = `File exceeds your plan limit (${myPlan.maxFileSizeMb} MB).`;
+      const errMsg = `File exceeds your upload limit (${maxMb} MB). Upgrade your plan or contact admin.`;
       if (wantsJson) return res.status(413).json({ error: errMsg });
       setFlash(req, 'error', errMsg);
       return res.redirect(`/conversations/${convId}`);
     }
 
     const body = String(req.body?.body || '').trim().slice(0, 5000);
-    if (!body && !req.file) {
+    const gifUrl = typeof req.body?.gif_url === 'string' ? req.body.gif_url.trim() : '';
+    const validGif = BUILTIN_GIFS.find((g) => g.url === gifUrl);
+
+    if (!body && !req.file && !validGif) {
       if (wantsJson) return res.status(422).json({ error: __('Please write a message or attach a file.') });
       setFlash(req, 'error', __('Please write a message or attach a file.'));
       return res.redirect(`/conversations/${convId}`);
@@ -397,7 +647,7 @@ frontRouter.post(
         ? replyToRaw
         : null;
 
-    let type: Message['type'] = 'text';
+    let type: Message['type'] = validGif ? 'gif' : 'text';
     if (req.file) {
       const mime = (req.file.mimetype || '').toLowerCase();
       if (mime === 'image/gif') type = 'gif';
@@ -412,7 +662,7 @@ frontRouter.post(
       id: store.nextId('messages'),
       conversationId: convId,
       userId: meId,
-      body: body || null,
+      body: body || (validGif ? validGif.label : null),
       type,
       replyToId,
       isDeleted: false,
@@ -430,24 +680,68 @@ frontRouter.post(
         mimeType: req.file.mimetype,
         fileSize: req.file.size,
       });
+    } else if (validGif) {
+      store.attachments.push({
+        id: store.nextId('attachments'),
+        messageId: message.id,
+        filePath: validGif.url.replace(/^\//, ''),
+        fileName: `${validGif.id}.svg`,
+        mimeType: 'image/svg+xml',
+        fileSize: 2048,
+      });
     }
 
     conversation.updatedAt = now;
+    const streak = store.touchConversationStreak(convId, meId);
     const myPart = store.participants.find((p) => p.conversationId === convId && p.userId === meId);
     if (myPart) myPart.lastReadMessageId = message.id;
 
-    // Broadcast real-time message to every participant
     realtime.broadcastToConversation(convId, 'message:new', (recipientId) => ({
       message: serializeMessageForViewer(message, recipientId, __),
-      preview: body ? body.slice(0, 40) : __('Attachment'),
+      preview: message.body ? message.body.slice(0, 40) : __('Attachment'),
+      streakCount: streak.streakCount,
     }));
 
     if (wantsJson) {
-      return res.json({ message: serializeMessageForViewer(message, meId, __) });
+      return res.json({
+        message: serializeMessageForViewer(message, meId, __),
+        streakCount: streak.streakCount,
+      });
     }
     res.redirect(`/conversations/${convId}`);
   }
 );
+
+// Edit message (Telegram-style, owner only)
+frontRouter.post('/messages/:id/edit', requireAuth, requireCsrf, (req, res) => {
+  const meId = req.session.userId!;
+  const __ = res.locals.__;
+  const msgId = Number(req.params.id);
+  const message = store.messages.find((m) => m.id === msgId);
+  const wantsJson = Boolean(req.headers.accept?.includes('application/json') || req.xhr);
+
+  if (!message || message.userId !== meId || message.isDeleted) {
+    return wantsJson ? res.status(403).json({ error: 'Forbidden' }) : res.status(403).render('errors/403', { title: '403' });
+  }
+
+  const newBody = String(req.body?.body || '').trim().slice(0, 5000);
+  if (!newBody) {
+    return wantsJson ? res.status(422).json({ error: 'Message text cannot be empty.' }) : res.redirect(`/conversations/${message.conversationId}`);
+  }
+
+  message.body = newBody;
+  message.editedAt = new Date();
+  message.updatedAt = new Date();
+
+  realtime.broadcastToConversation(message.conversationId, 'message:edited', (recipientId) => ({
+    message: serializeMessageForViewer(message, recipientId, __),
+  }));
+
+  if (wantsJson) {
+    return res.json({ message: serializeMessageForViewer(message, meId, __) });
+  }
+  res.redirect(`/conversations/${message.conversationId}`);
+});
 
 // React to a message
 frontRouter.post('/messages/:id/react', requireAuth, requireCsrf, (req, res) => {
@@ -586,6 +880,7 @@ frontRouter.post('/conversations/:id/gift', requireAuth, requireCsrf, (req, res)
     createdAt: now,
   });
   conversation.updatedAt = now;
+  store.touchConversationStreak(convId, meId);
 
   realtime.broadcastToConversation(convId, 'message:new', (recipientId) => ({
     message: serializeMessageForViewer(message, recipientId, __),
@@ -613,11 +908,14 @@ frontRouter.post('/messages/:id/delete', requireAuth, requireCsrf, (req, res) =>
   }
 
   const atts = store.attachments.filter((a) => a.messageId === msgId);
-  for (const a of atts) removeUploadedFile(a.filePath);
+  for (const a of atts) {
+    if (a.filePath.startsWith('attachments/')) removeUploadedFile(a.filePath);
+  }
   store.attachments = store.attachments.filter((a) => a.messageId !== msgId);
   store.reactions = store.reactions.filter((r) => r.messageId !== msgId);
   message.isDeleted = true;
   message.body = null;
+  message.editedAt = null;
   message.updatedAt = new Date();
 
   realtime.broadcastToConversation(message.conversationId, 'message:deleted', () => ({
@@ -648,14 +946,41 @@ frontRouter.post('/users/:id/block', requireAuth, requireCsrf, (req, res) => {
   res.redirect(req.get('referer') || '/');
 });
 
-// Stories
+// User Social Card JSON (Profile + Profile Music preview from anywhere)
+frontRouter.get('/users/:id/card', requireAuth, (req, res) => {
+  const meId = req.session.userId!;
+  const target = store.getUserById(Number(req.params.id));
+  if (!target) return res.status(404).json({ error: 'Not found' });
+  const priv = store.getPrivacy(target.id);
+  const plan = store.getUserPlan(target.id);
+  res.json({
+    id: target.id,
+    name: target.name,
+    username: target.username,
+    phone: getDisplayPhone(meId, target),
+    bio: target.bio || null,
+    verified: Boolean(target.verified),
+    plan: plan.name,
+    avatar: getUserAvatarUrl(meId, target),
+    online: realtime.isOnline(target.id),
+    music: priv.showProfileMusic && priv.profileMusicUrl
+      ? {
+          url: storageUrl(priv.profileMusicUrl),
+          title: priv.profileMusicTitle || 'Profile Track',
+          artist: priv.profileMusicArtist || target.name,
+        }
+      : null,
+  });
+});
+
+// Stories (TikTok + Instagram style feed + Archive + Edit + Likes)
 frontRouter.get('/stories', requireAuth, (req, res) => {
   const meId = req.session.userId!;
   const __ = res.locals.__;
   const now = Date.now();
 
   const activeStories = store.stories
-    .filter((s) => s.expiresAt.getTime() > now)
+    .filter((s) => !s.isArchived && s.expiresAt.getTime() > now)
     .filter((s) => {
       if (s.userId === meId) return true;
       const ownerPrivacy = store.getPrivacy(s.userId);
@@ -666,7 +991,6 @@ frontRouter.get('/stories', requireAuth, (req, res) => {
     })
     .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
 
-  // Group by user, my stories first, oldest -> newest inside group
   const groupedMap = new Map<number, typeof activeStories>();
   for (const s of activeStories) {
     const arr = groupedMap.get(s.userId) || [];
@@ -682,9 +1006,12 @@ frontRouter.get('/stories', requireAuth, (req, res) => {
         userId: uid,
         mine: uid === meId,
         name: uid === meId ? __('You') : (owner?.name || __('Unknown User')),
+        username: owner?.username || null,
+        verified: Boolean(owner?.verified),
         avatar: getUserAvatarUrl(meId, owner),
         items: sortedItems.map((s) => {
           const views = store.storyViews.filter((v) => v.storyId === s.id);
+          const likes = s.likesUserIds || [];
           const viewers =
             uid === meId
               ? views.map((v) => {
@@ -704,6 +1031,8 @@ frontRouter.get('/stories', requireAuth, (req, res) => {
             time: res.locals.helpers.diffForHumans(s.createdAt),
             left: res.locals.helpers.timeRemaining(s.expiresAt),
             viewCount: views.length,
+            likeCount: likes.length,
+            likedByMe: likes.includes(meId),
             viewedByMe: views.some((v) => v.viewerId === meId),
             viewers,
           };
@@ -711,6 +1040,21 @@ frontRouter.get('/stories', requireAuth, (req, res) => {
       };
     })
     .sort((a, b) => (a.mine === b.mine ? 0 : a.mine ? -1 : 1));
+
+  const archivedStories = store.stories
+    .filter((s) => s.userId === meId && (s.isArchived || s.expiresAt.getTime() <= now))
+    .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+    .map((s) => ({
+      id: s.id,
+      type: s.type,
+      src: storageUrl(s.mediaPath),
+      caption: s.caption || '',
+      isArchived: Boolean(s.isArchived),
+      expired: s.expiresAt.getTime() <= now,
+      createdAtHuman: res.locals.helpers.diffForHumans(s.createdAt),
+      viewCount: store.storyViews.filter((v) => v.storyId === s.id).length,
+      likeCount: (s.likesUserIds || []).length,
+    }));
 
   const myGroup = groups.find((g) => g.mine);
   const myStories = myGroup ? myGroup.items : [];
@@ -722,8 +1066,10 @@ frontRouter.get('/stories', requireAuth, (req, res) => {
     groups,
     myStories,
     myGroupIndex,
+    archivedStories,
     totalCount: activeStories.length,
     maxStorySec: myPlan.maxStoryDurationSec,
+    maxUploadMb: store.getEffectiveMaxFileMb(meId),
   });
 });
 
@@ -732,6 +1078,13 @@ frontRouter.post('/stories', requireAuth, handleUpload(storyUpload.single('media
   const __ = res.locals.__;
   if (!req.file) {
     setFlash(req, 'error', __('Please select an image, GIF, or video.'));
+    return res.redirect('/stories');
+  }
+
+  const maxMb = store.getEffectiveMaxFileMb(meId);
+  if (req.file.size > maxMb * 1024 * 1024) {
+    removeUploadedFile(req.file.path);
+    setFlash(req, 'error', `Story file exceeds your upload limit (${maxMb} MB).`);
     return res.redirect('/stories');
   }
 
@@ -749,12 +1102,54 @@ frontRouter.post('/stories', requireAuth, handleUpload(storyUpload.single('media
     mediaPath: `stories/${req.file.filename}`,
     type,
     caption,
+    isArchived: false,
+    likesUserIds: [],
     expiresAt: new Date(now.getTime() + 24 * 3600_000),
     createdAt: now,
   });
 
   setFlash(req, 'success', __('Story uploaded successfully.'));
   res.redirect('/stories');
+});
+
+frontRouter.post('/stories/:id/edit', requireAuth, requireCsrf, (req, res) => {
+  const meId = req.session.userId!;
+  const storyId = Number(req.params.id);
+  const story = store.stories.find((s) => s.id === storyId);
+  if (!story || story.userId !== meId) {
+    return res.status(403).render('errors/403', { title: '403' });
+  }
+  story.caption = String(req.body?.caption || '').trim().slice(0, 220) || null;
+  if (req.body?.archive === '1') {
+    story.isArchived = true;
+  }
+  setFlash(req, 'success', 'Story updated.');
+  res.redirect('/stories');
+});
+
+frontRouter.post('/stories/:id/restore', requireAuth, requireCsrf, (req, res) => {
+  const meId = req.session.userId!;
+  const storyId = Number(req.params.id);
+  const story = store.stories.find((s) => s.id === storyId);
+  if (!story || story.userId !== meId) {
+    return res.status(403).render('errors/403', { title: '403' });
+  }
+  story.isArchived = false;
+  story.expiresAt = new Date(Date.now() + 24 * 3600_000);
+  setFlash(req, 'success', 'Story restored for another 24 hours!');
+  res.redirect('/stories');
+});
+
+frontRouter.post('/stories/:id/like', requireAuth, requireCsrf, (req, res) => {
+  const meId = req.session.userId!;
+  const storyId = Number(req.params.id);
+  const story = store.stories.find((s) => s.id === storyId);
+  if (!story) return res.status(404).json({ error: 'Not found' });
+  if (!story.likesUserIds) story.likesUserIds = [];
+  const idx = story.likesUserIds.indexOf(meId);
+  if (idx >= 0) story.likesUserIds.splice(idx, 1);
+  else story.likesUserIds.push(meId);
+  res.json({ liked: idx < 0, likeCount: story.likesUserIds.length });
 });
 
 frontRouter.post('/stories/:id/view', requireAuth, requireCsrf, (req, res) => {
@@ -798,8 +1193,13 @@ frontRouter.post('/stories/:id/reply', requireAuth, requireCsrf, (req, res) => {
       id: store.nextId('conversations'),
       type: 'private',
       title: null,
+      description: null,
       avatar: null,
       ownerId: meId,
+      streakCount: 1,
+      streakBest: 1,
+      streakLastDate: now.toISOString().slice(0, 10),
+      streakOpenedBy: [meId],
       createdAt: now,
       updatedAt: now,
     };
@@ -823,6 +1223,7 @@ frontRouter.post('/stories/:id/reply', requireAuth, requireCsrf, (req, res) => {
   };
   store.messages.push(msg);
   conv.updatedAt = now;
+  store.touchConversationStreak(conv.id, meId);
 
   realtime.broadcastToConversation(conv.id, 'message:new', (recipientId) => ({
     message: serializeMessageForViewer(msg, recipientId, __),
@@ -844,6 +1245,147 @@ frontRouter.post('/stories/:id/delete', requireAuth, requireCsrf, (req, res) => 
   store.storyViews = store.storyViews.filter((v) => v.storyId !== storyId);
   setFlash(req, 'success', 'Story deleted.');
   res.redirect('/stories');
+});
+
+// Watch / Cinema & Short Films (TikTok feed + Watch Party)
+frontRouter.get('/watch', requireAuth, (req, res) => {
+  const meId = req.session.userId!;
+  const __ = res.locals.__;
+  const cat = String(req.query.cat || 'All');
+
+  const videos = [...store.videos]
+    .filter((v) => cat === 'All' || v.category === cat)
+    .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+    .map((v) => {
+      const author = store.getUserById(v.userId);
+      const comments = store.videoComments
+        .filter((c) => c.videoId === v.id)
+        .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
+        .map((c) => {
+          const cu = store.getUserById(c.userId);
+          return {
+            id: c.id,
+            body: c.body,
+            authorName: cu?.name || 'User',
+            authorAvatar: getUserAvatarUrl(meId, cu),
+            time: res.locals.helpers.diffForHumans(c.createdAt),
+          };
+        });
+      return {
+        ...v,
+        mediaUrl: v.mediaPath ? storageUrl(v.mediaPath) : null,
+        authorName: author?.name || 'User',
+        authorAvatar: getUserAvatarUrl(meId, author),
+        authorVerified: Boolean(author?.verified),
+        likeCount: v.likesUserIds.length,
+        likedByMe: v.likesUserIds.includes(meId),
+        comments,
+        time: res.locals.helpers.diffForHumans(v.createdAt),
+      };
+    });
+
+  const conversations = buildConversationSummaries(meId, __);
+
+  res.render('front/watch/index', {
+    title: __('Watch & Cinema'),
+    videos,
+    activeCategory: cat,
+    conversations,
+    maxUploadMb: store.getEffectiveMaxFileMb(meId),
+  });
+});
+
+frontRouter.post('/watch', requireAuth, handleUpload(videoUpload.single('video')), (req, res) => {
+  const meId = req.session.userId!;
+  if (!req.file) {
+    setFlash(req, 'error', 'Please choose an MP4, WebM, or MOV video file.');
+    return res.redirect('/watch');
+  }
+  const maxMb = store.getEffectiveMaxFileMb(meId);
+  if (req.file.size > maxMb * 1024 * 1024) {
+    removeUploadedFile(req.file.path);
+    setFlash(req, 'error', `Video exceeds your upload limit (${maxMb} MB).`);
+    return res.redirect('/watch');
+  }
+  const allowedCats = ['Film', 'Reels', 'Family', 'Music', 'Travel'] as const;
+  const catRaw = String(req.body?.category || 'Film');
+  const category = (allowedCats as readonly string[]).includes(catRaw) ? (catRaw as typeof allowedCats[number]) : 'Film';
+  const title = String(req.body?.title || 'Family Clip').trim().slice(0, 120);
+  const description = String(req.body?.description || '').trim().slice(0, 400) || null;
+
+  store.videos.push({
+    id: store.nextId('videos'),
+    userId: meId,
+    title,
+    description,
+    category,
+    mediaPath: `videos/${req.file.filename}`,
+    mimeType: req.file.mimetype,
+    durationSec: 60,
+    viewsCount: 0,
+    likesUserIds: [],
+    createdAt: new Date(),
+  });
+
+  setFlash(req, 'success', 'Video published to Watch & Cinema!');
+  res.redirect('/watch');
+});
+
+frontRouter.post('/watch/:id/like', requireAuth, requireCsrf, (req, res) => {
+  const meId = req.session.userId!;
+  const v = store.videos.find((x) => x.id === Number(req.params.id));
+  if (!v) return res.status(404).json({ error: 'Not found' });
+  const idx = v.likesUserIds.indexOf(meId);
+  if (idx >= 0) v.likesUserIds.splice(idx, 1);
+  else v.likesUserIds.push(meId);
+  res.json({ liked: idx < 0, likeCount: v.likesUserIds.length });
+});
+
+frontRouter.post('/watch/:id/view', requireAuth, requireCsrf, (req, res) => {
+  const v = store.videos.find((x) => x.id === Number(req.params.id));
+  if (!v) return res.status(404).json({ error: 'Not found' });
+  v.viewsCount += 1;
+  res.json({ viewsCount: v.viewsCount });
+});
+
+frontRouter.post('/watch/:id/comment', requireAuth, requireCsrf, (req, res) => {
+  const meId = req.session.userId!;
+  const me = store.getUserById(meId)!;
+  const v = store.videos.find((x) => x.id === Number(req.params.id));
+  const body = String(req.body?.body || '').trim().slice(0, 500);
+  if (!v || !body) return res.status(422).json({ error: 'Comment text required.' });
+  const c = {
+    id: store.nextId('videoComments'),
+    videoId: v.id,
+    userId: meId,
+    body,
+    createdAt: new Date(),
+  };
+  store.videoComments.push(c);
+  res.json({
+    comment: {
+      id: c.id,
+      body: c.body,
+      authorName: me.name,
+      authorAvatar: getUserAvatarUrl(meId, me),
+      time: '0s',
+    },
+  });
+});
+
+frontRouter.post('/watch/:id/delete', requireAuth, requireCsrf, (req, res) => {
+  const meId = req.session.userId!;
+  const me = store.getUserById(meId)!;
+  const id = Number(req.params.id);
+  const idx = store.videos.findIndex((v) => v.id === id);
+  if (idx === -1 || (store.videos[idx].userId !== meId && me.role !== 'admin')) {
+    return res.status(403).render('errors/403', { title: '403' });
+  }
+  if (store.videos[idx].mediaPath) removeUploadedFile(store.videos[idx].mediaPath);
+  store.videos.splice(idx, 1);
+  store.videoComments = store.videoComments.filter((c) => c.videoId !== id);
+  setFlash(req, 'success', 'Video removed.');
+  res.redirect('/watch');
 });
 
 // Contacts
@@ -910,7 +1452,7 @@ frontRouter.post('/contacts/:id/delete', requireAuth, requireCsrf, (req, res) =>
   res.redirect('/contacts');
 });
 
-// Profile
+// Profile + Music + Flutter API Tokens
 frontRouter.get('/profile', requireAuth, (req, res) => {
   const meId = req.session.userId!;
   const privacy = store.getPrivacy(meId);
@@ -920,6 +1462,15 @@ frontRouter.get('/profile', requireAuth, (req, res) => {
     .filter((t) => t.userId === meId)
     .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
     .slice(0, 20);
+  const myTokens = store.apiTokens.filter((t) => t.userId === meId);
+  const stats = {
+    contactsCount: store.contacts.filter((c) => c.userId === meId).length,
+    storiesCount: store.stories.filter((s) => s.userId === meId).length,
+    streakSum: store.conversations
+      .filter((c) => store.isParticipant(c.id, meId))
+      .reduce((acc, c) => acc + (c.streakCount || 0), 0),
+    maxUploadMb: store.getEffectiveMaxFileMb(meId),
+  };
 
   res.render('front/profile/index', {
     title: res.locals.__('My Profile'),
@@ -928,6 +1479,8 @@ frontRouter.get('/profile', requireAuth, (req, res) => {
     sub,
     starBalance: store.getStarBalance(meId),
     starHistory,
+    stats,
+    myTokens,
   });
 });
 
@@ -939,6 +1492,7 @@ frontRouter.post('/profile/update', requireAuth, handleUpload(avatarUpload.singl
   const name = String(req.body?.name || '').trim().slice(0, 80);
   const rawUsername = String(req.body?.username || '').replace(/^@+/, '').toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, 30);
   const username = rawUsername || null;
+  const bio = typeof req.body?.bio === 'string' ? req.body.bio.trim().slice(0, 220) || null : user.bio || null;
   const password = String(req.body?.password || '');
   const confirm = String(req.body?.password_confirmation || '');
 
@@ -971,10 +1525,67 @@ frontRouter.post('/profile/update', requireAuth, handleUpload(avatarUpload.singl
 
   user.name = name;
   user.username = username;
+  user.bio = bio;
   user.updatedAt = new Date();
 
   setFlash(req, 'success', __('Profile updated successfully.'));
   res.redirect(password ? '/profile#security' : '/profile');
+});
+
+frontRouter.post('/profile/music', requireAuth, handleUpload(musicUpload.single('music_file')), (req, res) => {
+  const meId = req.session.userId!;
+  const plan = store.getUserPlan(meId);
+  const privacy = store.getPrivacy(meId);
+
+  if (!plan.canSetProfileMusic) {
+    if (req.file) removeUploadedFile(req.file.path);
+    setFlash(req, 'error', 'Profile Music requires Plus or Pro plan.');
+    return res.redirect('/profile#music');
+  }
+
+  if (req.body?.remove_music === '1') {
+    if (privacy.profileMusicUrl && privacy.profileMusicUrl.startsWith('music/')) {
+      removeUploadedFile(privacy.profileMusicUrl);
+    }
+    privacy.profileMusicUrl = null;
+    privacy.profileMusicTitle = null;
+    privacy.profileMusicArtist = null;
+    privacy.showProfileMusic = false;
+    setFlash(req, 'success', 'Profile music removed.');
+    return res.redirect('/profile#music');
+  }
+
+  if (req.file) {
+    if (privacy.profileMusicUrl && privacy.profileMusicUrl.startsWith('music/')) {
+      removeUploadedFile(privacy.profileMusicUrl);
+    }
+    privacy.profileMusicUrl = `music/${req.file.filename}`;
+    privacy.showProfileMusic = true;
+  }
+
+  const title = String(req.body?.music_title || '').trim().slice(0, 80);
+  const artist = String(req.body?.music_artist || '').trim().slice(0, 80);
+  if (title) privacy.profileMusicTitle = title;
+  if (artist) privacy.profileMusicArtist = artist;
+
+  setFlash(req, 'success', 'Profile music saved!');
+  res.redirect('/profile#music');
+});
+
+frontRouter.post('/profile/api-token', requireAuth, requireCsrf, (req, res) => {
+  const meId = req.session.userId!;
+  const action = String(req.body?.action || 'create');
+  if (action === 'revoke') {
+    const tok = String(req.body?.token || '');
+    const match = store.apiTokens.find((t) => t.token === tok && t.userId === meId);
+    if (match) store.revokeApiToken(match.token);
+    setFlash(req, 'status', 'API token revoked.');
+  } else {
+    const device = String(req.body?.device_name || 'Flutter App').trim();
+    const token = store.createApiToken(meId, device);
+    setFlash(req, 'success', `New Flutter API Token generated: ${token}`);
+  }
+  res.redirect('/profile#security');
 });
 
 frontRouter.post('/profile/privacy', requireAuth, requireCsrf, (req, res) => {
@@ -1071,7 +1682,7 @@ frontRouter.get('/notifications', requireAuth, (req, res) => {
 });
 
 // FAQs
-frontRouter.get('/faqs', requireAuth, (req, res) => {
+frontRouter.get('/faqs', requireAuth, (_req, res) => {
   const activeFaqs = store.faqs.filter((f) => f.isActive);
   res.render('front/faqs/index', {
     title: res.locals.__('FAQs'),

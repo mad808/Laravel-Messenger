@@ -7,10 +7,10 @@ import {
   setFlash,
   storageUrl,
 } from '../helpers.js';
-import { verifyCsrfToken } from '../security.js';
+import { verifyCsrfToken, isValidTmPhone, normalizePhone } from '../security.js';
 import { realtime } from '../realtime.js';
 import { requireAdmin, requireAuth, requireCsrf, requireStrictAdmin } from '../middleware.js';
-import type { PlanSlug, UserRole } from '../types.js';
+import type { PlanSlug, User, UserRole } from '../types.js';
 
 export const adminRouter = Router();
 
@@ -103,8 +103,66 @@ adminRouter.get('/users', (req, res) => {
     title: res.locals.__('Users'),
     headerTitle: res.locals.__('Users Management'),
     users,
+    plans: store.plans,
     search: req.query.search || '',
   });
+});
+
+adminRouter.post('/users/create', requireStrictAdmin, requireCsrf, (req, res) => {
+  const name = String(req.body?.name || '').trim().slice(0, 80);
+  const phone = normalizePhone(String(req.body?.phone || ''));
+  const password = String(req.body?.password || '123456');
+  const role = (['user', 'moderator', 'admin'].includes(String(req.body?.role)) ? req.body.role : 'user') as UserRole;
+  const planSlug = (['free', 'plus', 'pro'].includes(String(req.body?.plan)) ? req.body.plan : 'free') as PlanSlug;
+
+  if (!name || !isValidTmPhone(phone) || password.length < 6) {
+    setFlash(req, 'error', 'Valid name, +993 phone, and 6+ character password required.');
+    return res.redirect('/admin/users');
+  }
+  if (store.getUserByPhone(phone)) {
+    setFlash(req, 'error', 'User with this phone number already exists.');
+    return res.redirect('/admin/users');
+  }
+
+  const now = new Date();
+  const newUser: User = {
+    id: store.nextId('users'),
+    name,
+    username: String(req.body?.username || '').replace(/^@+/, '').trim() || null,
+    phone,
+    email: null,
+    bio: null,
+    verified: req.body?.verified === '1',
+    customMaxFileMb: null,
+    passwordHash: bcrypt.hashSync(password, 10),
+    hasCustomPassword: true,
+    avatar: null,
+    role,
+    plan: planSlug,
+    isBlocked: false,
+    blockReason: null,
+    lastSeenAt: now,
+    createdAt: now,
+    updatedAt: now,
+  };
+  store.users.push(newUser);
+  store.getPrivacy(newUser.id);
+  store.starBalances.set(newUser.id, Math.max(0, Number(req.body?.stars || 100)));
+
+  const plan = store.plans.find((p) => p.slug === planSlug);
+  if (plan && plan.slug !== 'free') {
+    store.subscriptions.push({
+      id: store.nextId('subscriptions'),
+      userId: newUser.id,
+      planId: plan.id,
+      startsAt: now,
+      endsAt: new Date(now.getTime() + Math.max(plan.durationDays, 365) * 86400_000),
+      status: 'active',
+    });
+  }
+
+  setFlash(req, 'success', `User ${newUser.name} created successfully.`);
+  res.redirect(`/admin/users/${newUser.id}`);
 });
 
 adminRouter.get('/users/:id', (req, res) => {
@@ -121,6 +179,7 @@ adminRouter.get('/users/:id', (req, res) => {
     privacy: store.getPrivacy(target.id),
     sub: store.getActiveSubscription(target.id),
     stars: store.getStarBalance(target.id),
+    maxUploadMb: store.getEffectiveMaxFileMb(target.id),
     payments,
     plans: store.plans,
   });
@@ -133,6 +192,7 @@ adminRouter.get('/users/:id/edit', (req, res) => {
     title: res.locals.__('Edit User'),
     headerTitle: res.locals.__('Edit User Details'),
     target,
+    stars: store.getStarBalance(target.id),
     plans: store.plans,
   });
 });
@@ -140,11 +200,13 @@ adminRouter.get('/users/:id/edit', (req, res) => {
 adminRouter.post('/users/:id/update', requireCsrf, (req, res) => {
   const target = store.getUserById(Number(req.params.id));
   if (!target) return res.redirect('/admin/users');
+  const me = store.getUserById(req.session.userId!);
 
   const name = String(req.body?.name || '').trim();
   const phone = String(req.body?.phone || '').trim();
   const username = String(req.body?.username || '').replace(/^@+/, '').trim() || null;
   const email = String(req.body?.email || '').trim() || null;
+  const bio = typeof req.body?.bio === 'string' ? req.body.bio.trim().slice(0, 220) || null : target.bio || null;
   const password = String(req.body?.password || '');
 
   if (!name || !phone) {
@@ -156,14 +218,53 @@ adminRouter.post('/users/:id/update', requireCsrf, (req, res) => {
   target.phone = phone;
   target.username = username;
   target.email = email;
+  target.bio = bio;
   if (password.length >= 6) {
     target.passwordHash = bcrypt.hashSync(password, 10);
     target.hasCustomPassword = true;
   }
+
+  if (me?.role === 'admin') {
+    target.verified = req.body?.verified === '1' || req.body?.verified === 'on';
+    const customMaxRaw = Number(req.body?.custom_max_file_mb);
+    target.customMaxFileMb = Number.isFinite(customMaxRaw) && customMaxRaw > 0 ? Math.min(2048, Math.floor(customMaxRaw)) : null;
+
+    if (target.id !== me.id && ['user', 'moderator', 'admin'].includes(String(req.body?.role))) {
+      target.role = req.body.role as UserRole;
+    }
+
+    const planSlug = req.body?.plan as PlanSlug;
+    const plan = store.plans.find((p) => p.slug === planSlug);
+    if (plan) {
+      for (const s of store.subscriptions) {
+        if (s.userId === target.id && s.status === 'active') s.status = 'expired';
+      }
+      const now = new Date();
+      const days = Math.max(1, parseInt(String(req.body?.duration_days || plan.durationDays || 365), 10) || 365);
+      if (plan.slug !== 'free') {
+        store.subscriptions.push({
+          id: store.nextId('subscriptions'),
+          userId: target.id,
+          planId: plan.id,
+          startsAt: now,
+          endsAt: new Date(now.getTime() + days * 86400_000),
+          status: 'active',
+        });
+      }
+      target.plan = plan.slug;
+    }
+
+    const setStarsRaw = req.body?.set_stars;
+    if (setStarsRaw !== undefined && setStarsRaw !== '') {
+      const nextStars = Math.max(0, Math.floor(Number(setStarsRaw) || 0));
+      store.starBalances.set(target.id, nextStars);
+    }
+  }
+
   target.updatedAt = new Date();
 
   setFlash(req, 'success', 'User updated successfully.');
-  res.redirect('/admin/users');
+  res.redirect(`/admin/users/${target.id}`);
 });
 
 adminRouter.post('/users/:id/role', requireStrictAdmin, requireCsrf, (req, res) => {
@@ -187,7 +288,7 @@ adminRouter.post('/users/:id/block', requireCsrf, (req, res) => {
     return res.redirect('/admin/users');
   }
   target.isBlocked = !target.isBlocked;
-  target.blockReason = target.isBlocked ? 'Blocked by Admin' : null;
+  target.blockReason = target.isBlocked ? (String(req.body?.reason || '').trim() || 'Blocked by Admin') : null;
   setFlash(req, 'success', target.isBlocked ? 'User blocked.' : 'User unblocked.');
   res.redirect(req.get('referer') || '/admin/users');
 });
@@ -198,6 +299,7 @@ adminRouter.post('/users/:id/grant', requireStrictAdmin, requireCsrf, (req, res)
 
   const planSlug = req.body?.plan as PlanSlug;
   const plan = store.plans.find((p) => p.slug === planSlug);
+  const customDays = Math.max(1, parseInt(String(req.body?.duration_days || '365'), 10) || 365);
   if (plan) {
     for (const s of store.subscriptions) {
       if (s.userId === target.id && s.status === 'active') s.status = 'expired';
@@ -209,26 +311,36 @@ adminRouter.post('/users/:id/grant', requireStrictAdmin, requireCsrf, (req, res)
         userId: target.id,
         planId: plan.id,
         startsAt: now,
-        endsAt: new Date(now.getTime() + Math.max(plan.durationDays, 365) * 86400_000),
+        endsAt: new Date(now.getTime() + customDays * 86400_000),
         status: 'active',
       });
     }
     target.plan = plan.slug;
   }
 
+  if (req.body?.verified !== undefined) {
+    target.verified = req.body.verified === '1' || req.body.verified === 'on';
+  }
+  if (req.body?.custom_max_file_mb !== undefined) {
+    const customMaxRaw = Number(req.body.custom_max_file_mb);
+    target.customMaxFileMb = Number.isFinite(customMaxRaw) && customMaxRaw > 0 ? Math.min(2048, Math.floor(customMaxRaw)) : null;
+  }
+
   const addStars = Number(req.body?.add_stars || 0);
-  if (Number.isFinite(addStars) && addStars > 0) {
-    store.starBalances.set(target.id, store.getStarBalance(target.id) + Math.floor(addStars));
+  if (Number.isFinite(addStars) && addStars !== 0) {
+    const next = Math.max(0, store.getStarBalance(target.id) + Math.floor(addStars));
+    store.starBalances.set(target.id, next);
     store.starTransactions.push({
       id: store.nextId('starTransactions'),
       userId: target.id,
       amount: Math.floor(addStars),
-      reason: 'Granted by Admin',
+      reason: addStars > 0 ? 'Granted by Admin' : 'Adjusted by Admin',
       createdAt: new Date(),
     });
   }
 
-  setFlash(req, 'success', 'User plan/stars updated.');
+  target.updatedAt = new Date();
+  setFlash(req, 'success', 'User plan, limits, and stars updated.');
   res.redirect(`/admin/users/${target.id}`);
 });
 

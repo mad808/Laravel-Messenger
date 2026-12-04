@@ -1,4 +1,4 @@
-<div class="st-side-title"><%= __('My Stories') %></div>
+<div class="st-side-title"><%= __('My Stories') %> (<%= myStories.length %>)</div>
 <% if (myStories.length === 0) { %>
   <p class="small text-body-secondary fst-italic px-3"><%= __('No active stories.') %></p>
 <% } else { %>
@@ -7,8 +7,23 @@
       <span class="st-side-ico"><i class="bi <%= my.type === 'video' ? 'bi-camera-reels-fill' : 'bi-image-fill' %>"></i></span>
       <span class="min-w-0 text-start">
         <span class="d-block fw-semibold small text-truncate"><%= my.caption || my.time %></span>
-        <small class="text-body-secondary"><i class="bi bi-hourglass-split me-1"></i><%= my.left %> · <i class="bi bi-eye me-1"></i><%= my.viewCount %></small>
+        <small class="text-body-secondary tabular-nums"><%= my.left %> · <i class="bi bi-eye"></i> <%= my.viewCount %> · <i class="bi bi-heart-fill text-danger"></i> <%= my.likeCount %></small>
       </span>
     </button>
+  <% }) %>
+<% } %>
+
+<div class="st-side-title mt-2"><%= __('Archive') %> (<%= archivedStories.length %>)</div>
+<% if (archivedStories.length === 0) { %>
+  <p class="small text-body-secondary fst-italic px-3">Empty archive</p>
+<% } else { %>
+  <% archivedStories.slice(0, 6).forEach((ar) => { %>
+    <a href="#archivePane" class="st-side-row text-decoration-none" onclick="document.querySelector('[data-st-tab=archive]')?.click()">
+      <span class="st-side-ico bg-secondary-subtle text-secondary"><i class="bi bi-archive"></i></span>
+      <span class="min-w-0 text-start">
+        <span class="d-block fw-semibold small text-truncate"><%= ar.caption || ar.createdAtHuman %></span>
+        <small class="text-body-secondary tabular-nums"><i class="bi bi-eye"></i> <%= ar.viewCount %> · <i class="bi bi-heart"></i> <%= ar.likeCount %></small>
+      </span>
+    </a>
   <% }) %>
 <% } %>

@@ -6,6 +6,7 @@
   var _planName = _sub ? _sub.plan.name : null;
   var _avatar = helpers.getUserAvatarUrl(user.id, user);
   var _stars = helpers.getStarBalance(user.id);
+  var _isInChat = currentPath.startsWith('/conversations/');
 %>
 <!DOCTYPE html>
 <html lang="<%= locale %>" data-bs-theme="light">
@@ -23,6 +24,9 @@
   <link rel="icon" href="<%= siteFavicon %>">
   <link rel="icon" type="image/svg+xml" href="/icon.svg">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <script>document.documentElement.setAttribute('data-bs-theme', localStorage.getItem('theme') || 'light');</script>
   <link rel="stylesheet" href="/assets/css/bootstrap.min.css">
   <link rel="stylesheet" href="/assets/css/bootstrap-icons.min.css">
@@ -30,38 +34,38 @@
   <link rel="stylesheet" href="/assets/css/app.css">
   <style>
     .sb-brand-bar {
-      display: flex; align-items: center; gap: .6rem;
-      padding: .75rem 1rem .25rem; font-weight: 800; font-size: .98rem;
+      display: flex; align-items: center; gap: .55rem;
+      padding: .72rem .9rem .2rem; font-weight: 800; font-size: .96rem;
     }
-    .sb-brand-bar img { width: 26px; height: 26px; border-radius: 7px; object-fit: contain; }
+    .sb-brand-bar img { width: 28px; height: 28px; border-radius: 8px; object-fit: contain; }
     .sb-brand-ico {
-      width: 26px; height: 26px; border-radius: 7px; display: grid; place-items: center;
-      background: var(--bs-primary); color: #fff; font-size: .85rem;
+      width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center;
+      background: linear-gradient(135deg, #2563eb, #7c3aed); color: #fff; font-size: .88rem;
     }
     .sb-footer-author {
-      padding: .5rem 1rem; border-top: 1px solid var(--bs-border-color);
-      font-size: .75rem; color: var(--bs-secondary-color);
+      padding: .5rem .9rem; border-top: 1px solid var(--bs-border-color);
+      font-size: .74rem; color: var(--bs-secondary-color);
       display: flex; align-items: center; justify-content: space-between;
     }
     .online-dot {
       position: absolute; right: 1px; bottom: 1px; width: 12px; height: 12px;
-      border-radius: 50%; background: #22c55e; border: 2px solid var(--bs-body-bg);
+      border-radius: 50%; background: #22c55e; border: 2px solid var(--fm-surface);
     }
   </style>
 </head>
-<body>
+<body class="<%= _isInChat ? '' : 'has-mob-nav' %>">
 <div class="app-shell">
   <aside class="sidebar" id="sidebar" aria-label="Sidebar">
     <div class="sb-brand-bar">
       <% if (siteLogo) { %>
         <img src="<%= siteLogo %>" alt="<%= siteName %>">
       <% } else { %>
-        <span class="sb-brand-ico"><i class="bi bi-chat-dots-fill"></i></span>
+        <span class="sb-brand-ico"><i class="bi bi-chat-heart-fill"></i></span>
       <% } %>
       <span class="text-truncate"><%= siteName %></span>
-      <span class="badge text-bg-warning bg-opacity-25 text-warning-emphasis rounded-pill ms-auto" title="<%= __('Your Star Balance') %>">
-        <i class="bi bi-stars me-1"></i><span id="navStarBalance"><%= _stars %></span>
-      </span>
+      <a href="/profile#stars" class="ms-auto text-decoration-none text-warning-emphasis fw-bold tabular-nums" style="font-size:.78rem;" title="<%= __('Your Star Balance') %>">
+        <i class="bi bi-stars text-warning"></i> <span id="navStarBalance"><%= _stars %></span>
+      </a>
     </div>
 
     <!-- User Profile -->
@@ -69,10 +73,13 @@
       <a href="/profile" class="sb-user">
         <img src="<%= _avatar %>" class="sb-avatar" alt="<%= user.name %>">
         <div class="min-w-0">
-          <div class="sb-name text-truncate"><%= user.name %></div>
-          <span class="badge rounded-pill <%= _planName ? 'text-bg-warning' : 'text-bg-secondary' %>">
-            <i class="bi bi-star-fill me-1"></i><%= _planName || __('Free') %>
-          </span>
+          <div class="sb-name text-truncate">
+            <%= user.name %>
+            <% if (user.verified) { %><i class="bi bi-patch-check-fill fm-verified ms-1"></i><% } %>
+          </div>
+          <div class="sb-meta-line text-truncate">
+            <%= _planName || __('Free') %> · <%= user.username ? '@' + user.username : user.phone %>
+          </div>
         </div>
       </a>
 
@@ -82,6 +89,7 @@
         </button>
         <ul class="dropdown-menu dropdown-menu-end shadow border-0 sb-menu">
           <li><a class="dropdown-item" href="/profile"><i class="bi bi-person me-2 text-primary"></i><%= __('Profile') %></a></li>
+          <li><a class="dropdown-item" href="/watch"><i class="bi bi-play-btn me-2 text-danger"></i><%= __('Watch & Cinema') %></a></li>
           <li><a class="dropdown-item" href="/subscriptions"><i class="bi bi-star me-2 text-warning"></i><%= __('Upgrade to Pro') %></a></li>
           <li><a class="dropdown-item" href="/faqs"><i class="bi bi-question-circle me-2 text-info"></i><%= __('FAQs') %></a></li>
           <% if (user.role === 'admin' || user.role === 'moderator') { %>
@@ -103,11 +111,14 @@
       <a href="/" class="<%= (currentPath === '/' || currentPath.startsWith('/conversations')) ? 'active' : '' %>">
         <i class="bi bi-chat-dots-fill"></i><span><%= __('Chats') %></span>
       </a>
+      <a href="/stories" class="<%= currentPath.startsWith('/stories') ? 'active' : '' %>">
+        <i class="bi bi-fire"></i><span><%= __('Stories') %></span>
+      </a>
+      <a href="/watch" class="<%= currentPath.startsWith('/watch') ? 'active' : '' %>">
+        <i class="bi bi-play-btn-fill"></i><span><%= __('Watch') %></span>
+      </a>
       <a href="/contacts" class="<%= currentPath.startsWith('/contacts') ? 'active' : '' %>">
         <i class="bi bi-person-lines-fill"></i><span><%= __('Contacts') %></span>
-      </a>
-      <a href="/stories" class="<%= currentPath.startsWith('/stories') ? 'active' : '' %>">
-        <i class="bi bi-camera-reels-fill"></i><span><%= __('Stories') %></span>
       </a>
     </nav>
 
@@ -146,9 +157,15 @@
   <main class="main-pane">
     <header class="topbar">
       <div class="d-flex align-items-center gap-2 min-w-0">
-        <button class="icon-btn d-md-none" type="button" onclick="toggleSidebar()" aria-label="Open menu">
-          <i class="bi bi-list fs-4"></i>
-        </button>
+        <% if (_isInChat) { %>
+          <a href="/" class="icon-btn d-md-none text-decoration-none" aria-label="Back to chats">
+            <i class="bi bi-arrow-left fs-5"></i>
+          </a>
+        <% } else { %>
+          <button class="icon-btn d-md-none" type="button" onclick="toggleSidebar()" aria-label="Open menu">
+            <i class="bi bi-list fs-4"></i>
+          </button>
+        <% } %>
         <div class="topbar-title text-truncate"><%- _headerTitle %></div>
       </div>
 
@@ -172,7 +189,7 @@
               <%= unreadNotificationsCount %>
             </span>
           </button>
-          <ul class="dropdown-menu dropdown-menu-end shadow border-0 mt-2" style="width: 300px; border-radius: 12px; padding: 0;">
+          <ul class="dropdown-menu dropdown-menu-end shadow border-0 mt-2" style="width: 300px; border-radius: 14px; padding: 0;">
             <li class="dropdown-header bg-body-tertiary rounded-top py-2 d-flex justify-content-between align-items-center">
               <span class="fw-bold"><%= __('Notifications') %></span>
               <a href="/notifications" class="text-decoration-none small"><%= __('View All') %></a>

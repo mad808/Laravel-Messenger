@@ -1,0 +1,357 @@
+<%- include('../../partials/front-top', { sidebarPartial: '../front/home/sidebar', headerTitle: __('Watch & Cinema'), searchPlaceholder: __('Search videos...') }) %>
+
+<style>
+  .wt-page { max-width:960px; margin:0 auto; padding:1rem 1rem 3rem; }
+  .wt-cats { display:flex; align-items:center; gap:.45rem; overflow-x:auto; padding-bottom:.5rem; scrollbar-width:none; }
+  .wt-cats::-webkit-scrollbar { display:none; }
+  .wt-cat { flex:none; padding:.42rem .9rem; border-radius:999px; font-size:.82rem; font-weight:700; text-decoration:none; border:1px solid var(--bs-border-color); color:var(--bs-body-color); background:var(--bs-body-bg); }
+  .wt-cat.active { background:var(--bs-primary); color:#fff; border-color:var(--bs-primary); }
+
+  .wt-party { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.75rem; padding:.75rem 1rem; border-radius:16px; border:1px solid var(--bs-border-color); background:var(--bs-body-bg); margin-bottom:1.25rem; }
+  .wt-grid { display:grid; gap:1.25rem; grid-template-columns:repeat(auto-fill, minmax(320px, 1fr)); }
+  .wt-card { border-radius:20px; border:1px solid var(--bs-border-color); background:var(--bs-body-bg); overflow:hidden; display:flex; flex-direction:column; box-shadow:0 6px 20px rgba(0,0,0,.05); }
+  .wt-stage { position:relative; aspect-ratio:16 / 10; background:#090d16; overflow:hidden; }
+  .wt-stage video, .wt-stage canvas { width:100%; height:100%; object-fit:cover; display:block; }
+  .wt-canvas-ctrl { position:absolute; inset:0; display:flex; flex-direction:column; justify-content:space-between; padding:.75rem; background:linear-gradient(to top, rgba(0,0,0,.7), transparent 45%); pointer-events:none; }
+  .wt-canvas-ctrl button, .wt-canvas-ctrl input { pointer-events:auto; }
+  .wt-play-big { width:56px; height:56px; border:0; border-radius:50%; background:rgba(255,255,255,.22); backdrop-filter:blur(8px); color:#fff; font-size:1.5rem; margin:auto; display:grid; place-items:center; transition:transform .15s; }
+  .wt-play-big:hover { transform:scale(1.08); background:rgba(37,99,235,.85); }
+  .wt-badge-cat { position:absolute; top:.65rem; left:.65rem; font-size:.7rem; font-weight:700; padding:.2rem .55rem; border-radius:999px; background:rgba(15,23,42,.72); color:#fff; backdrop-filter:blur(4px); }
+</style>
+
+<div class="wt-page">
+  <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+    <div class="wt-cats">
+      <% for (const c of ['All', 'Film', 'Reels', 'Family', 'Music', 'Travel']) { %>
+        <a href="/watch?cat=<%= encodeURIComponent(c) %>" class="wt-cat <%= activeCategory === c ? 'active' : '' %>"><%= c %></a>
+      <% } %>
+    </div>
+    <button type="button" class="btn btn-primary btn-sm rounded-pill px-3 fw-bold" data-bs-toggle="modal" data-bs-target="#uploadVideoModal">
+      <i class="bi bi-cloud-upload me-1"></i><%= __('Upload Film / Video') %>
+    </button>
+  </div>
+
+  <!-- Watch Together Room Selector -->
+  <div class="wt-party">
+    <div class="d-flex align-items-center gap-2">
+      <span class="rounded-circle bg-primary-subtle text-primary d-grid" style="width:36px;height:36px;place-items:center;"><i class="bi bi-broadcast"></i></span>
+      <div>
+        <div class="fw-bold small"><%= __('Watch Together Sync') %></div>
+        <div class="text-body-secondary" style="font-size:.76rem;" id="watchSyncStatus">Select a chat or group to sync playback live</div>
+      </div>
+    </div>
+    <select id="watchPartyConv" class="form-select form-select-sm w-auto" style="min-width:200px;">
+      <option value="">Solo Mode (No Sync)</option>
+      <% for (const conv of conversations) { %>
+        <option value="<%= conv.id %>"><%= conv.isGroup ? '👥 ' : '💬 ' %><%= conv.title %></option>
+      <% } %>
+    </select>
+  </div>
+
+  <% if (videos.length === 0) { %>
+    <div class="text-center py-5 border border-dashed rounded-4 text-body-secondary">
+      <i class="bi bi-film fs-1 d-block mb-2 opacity-50"></i>
+      <h5 class="fw-bold text-body">No videos in <%= activeCategory %> yet</h5>
+      <p class="small mb-0">Upload a film or short reel to watch with friends.</p>
+    </div>
+  <% } else { %>
+    <div class="wt-grid">
+      <% for (const v of videos) { %>
+        <article class="wt-card" data-watch-card="<%= v.id %>">
+          <div class="wt-stage">
+            <span class="wt-badge-cat"><%= v.category %></span>
+            <% if (v.mediaUrl) { %>
+              <video src="<%= v.mediaUrl %>" controls playsinline preload="metadata" data-video-id="<%= v.id %>"></video>
+            <% } else { %>
+              <canvas width="640" height="400" data-canvas-cinema="<%= v.id %>" data-theme="<%= v.posterTheme || 'aurora' %>" data-duration="<%= v.durationSec || 45 %>"></canvas>
+              <div class="wt-canvas-ctrl">
+                <span></span>
+                <button type="button" class="wt-play-big" data-cinema-toggle="<%= v.id %>"><i class="bi bi-play-fill"></i></button>
+                <div class="d-flex align-items-center gap-2">
+                  <input type="range" class="form-range m-0 flex-grow-1" min="0" max="<%= v.durationSec || 45 %>" value="0" data-cinema-seek="<%= v.id %>">
+                  <small class="text-white tabular-nums" data-cinema-time="<%= v.id %>">0:00</small>
+                </div>
+              </div>
+            <% } %>
+          </div>
+
+          <div class="p-3 d-flex flex-column flex-grow-1">
+            <div class="d-flex align-items-center gap-2 mb-2">
+              <img src="<%= v.authorAvatar %>" class="rounded-circle object-fit-cover" style="width:36px;height:36px;cursor:pointer;" alt="" onclick="window.openUserSocialCard(<%= v.userId %>)">
+              <div class="min-w-0 flex-grow-1">
+                <h6 class="fw-bold mb-0 text-truncate"><%= v.title %></h6>
+                <small class="text-body-secondary">
+                  <%= v.authorName %>
+                  <% if (v.authorVerified) { %><i class="bi bi-patch-check-fill text-primary ms-1"></i><% } %>
+                  · <%= v.time %>
+                </small>
+              </div>
+              <% if (v.userId === user.id || user.role === 'admin') { %>
+                <form action="/watch/<%= v.id %>/delete" method="POST" data-confirm="Remove this video?">
+                  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                  <button type="submit" class="btn btn-sm btn-outline-danger rounded-circle"><i class="bi bi-trash"></i></button>
+                </form>
+              <% } %>
+            </div>
+
+            <% if (v.description) { %>
+              <p class="small text-body-secondary mb-3"><%= v.description %></p>
+            <% } %>
+
+            <div class="d-flex align-items-center justify-content-between pt-2 border-top mt-auto">
+              <div class="d-flex align-items-center gap-2">
+                <button type="button" class="btn btn-sm <%= v.likedByMe ? 'btn-danger' : 'btn-outline-secondary' %> rounded-pill px-3" data-watch-like="<%= v.id %>">
+                  <i class="bi <%= v.likedByMe ? 'bi-heart-fill' : 'bi-heart' %> me-1"></i>
+                  <span class="tabular-nums" data-watch-likes="<%= v.id %>"><%= v.likeCount %></span>
+                </button>
+                <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3" data-bs-toggle="collapse" data-bs-target="#wc-<%= v.id %>">
+                  <i class="bi bi-chat-dots me-1"></i>
+                  <span class="tabular-nums" data-watch-ccount="<%= v.id %>"><%= v.comments.length %></span>
+                </button>
+              </div>
+              <small class="text-body-secondary tabular-nums"><i class="bi bi-eye me-1"></i><span data-watch-views="<%= v.id %>"><%= v.viewsCount %></span></small>
+            </div>
+
+            <div class="collapse mt-3" id="wc-<%= v.id %>">
+              <div class="d-flex flex-column gap-2 mb-2" style="max-height:160px;overflow-y:auto;" data-watch-comments="<%= v.id %>">
+                <% for (const c of v.comments) { %>
+                  <div class="d-flex align-items-start gap-2 small">
+                    <img src="<%= c.authorAvatar %>" class="rounded-circle object-fit-cover" width="24" height="24" alt="">
+                    <div class="min-w-0">
+                      <strong><%= c.authorName %></strong> <span class="text-body-secondary"><%= c.body %></span>
+                    </div>
+                  </div>
+                <% } %>
+              </div>
+              <form class="d-flex gap-2" data-watch-comment-form="<%= v.id %>">
+                <input type="text" class="form-control form-control-sm rounded-pill" placeholder="Write a comment..." maxlength="500" required>
+                <button type="submit" class="btn btn-primary btn-sm rounded-pill px-3"><i class="bi bi-send-fill"></i></button>
+              </form>
+            </div>
+          </div>
+        </article>
+      <% } %>
+    </div>
+  <% } %>
+</div>
+
+<!-- Upload Video Modal -->
+<div class="modal fade" id="uploadVideoModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content border-0 shadow">
+      <div class="modal-header">
+        <h5 class="modal-title fw-bold"><i class="bi bi-film text-primary me-2"></i><%= __('Upload Film / Video') %></h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <form action="/watch?_csrf=<%= encodeURIComponent(csrfToken) %>" method="POST" enctype="multipart/form-data">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <div class="modal-body">
+          <div class="mb-3">
+            <label class="form-label small fw-semibold">Title</label>
+            <input type="text" name="title" class="form-control" maxlength="120" required placeholder="Sunset Cinema">
+          </div>
+          <div class="mb-3">
+            <label class="form-label small fw-semibold">Category</label>
+            <select name="category" class="form-select">
+              <option value="Film">Film</option>
+              <option value="Reels">Reels</option>
+              <option value="Family">Family</option>
+              <option value="Music">Music</option>
+              <option value="Travel">Travel</option>
+            </select>
+          </div>
+          <div class="mb-3">
+            <label class="form-label small fw-semibold">Video File (MP4, WebM, MOV · Max <%= maxUploadMb %> MB)</label>
+            <input type="file" name="video" class="form-control" accept="video/mp4,video/webm,video/quicktime" required>
+          </div>
+          <div>
+            <label class="form-label small fw-semibold">Description</label>
+            <textarea name="description" class="form-control" rows="2" maxlength="400"></textarea>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="submit" class="btn btn-primary rounded-pill px-4 fw-bold"><%= __('Publish Video') %></button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  var CSRF = window.__CSRF_TOKEN__;
+  var partySelect = document.getElementById('watchPartyConv');
+  var statusEl = document.getElementById('watchSyncStatus');
+  var viewedSet = {};
+  var cinemaPlayers = {};
+
+  function recordView(vid) {
+    if (viewedSet[vid]) return;
+    viewedSet[vid] = true;
+    fetch('/watch/' + vid + '/view', {
+      method: 'POST',
+      headers: { 'X-CSRF-Token': CSRF },
+      credentials: 'same-origin'
+    }).then(function (r) { return r.json(); })
+      .then(function (j) {
+        var el = document.querySelector('[data-watch-views="' + vid + '"]');
+        if (el && typeof j.viewsCount === 'number') el.textContent = j.viewsCount;
+      });
+  }
+
+  function emitSync(vid, time, paused) {
+    var convId = Number(partySelect.value || 0);
+    if (!convId || !window.fmRealtime) return;
+    window.fmRealtime.send('watch:sync', { conversationId: convId, videoId: vid, time: time, paused: paused });
+    statusEl.textContent = (paused ? 'Paused' : 'Playing') + ' · Synced at ' + Math.floor(time) + 's';
+  }
+
+  /* Real HTML5 video listeners */
+  document.querySelectorAll('video[data-video-id]').forEach(function (v) {
+    var vid = Number(v.dataset.videoId);
+    v.addEventListener('play', function () { recordView(vid); emitSync(vid, v.currentTime, false); });
+    v.addEventListener('pause', function () { emitSync(vid, v.currentTime, true); });
+    v.addEventListener('seeked', function () { emitSync(vid, v.currentTime, v.paused); });
+  });
+
+  /* Interactive Demo Canvas Cinema Player (Zero broken media URLs) */
+  document.querySelectorAll('canvas[data-canvas-cinema]').forEach(function (cv) {
+    var vid = Number(cv.dataset.canvasCinema);
+    var theme = cv.dataset.theme;
+    var dur = Number(cv.dataset.duration || 45);
+    var ctx = cv.getContext('2d');
+    var toggleBtn = document.querySelector('[data-cinema-toggle="' + vid + '"]');
+    var seekEl = document.querySelector('[data-cinema-seek="' + vid + '"]');
+    var timeEl = document.querySelector('[data-cinema-time="' + vid + '"]');
+    var state = { playing: false, t: 0, last: performance.now() };
+
+    function fmt(sec) {
+      var s = Math.floor(sec);
+      return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+    }
+    function draw(now) {
+      if (state.playing) {
+        state.t += (now - state.last) / 1000;
+        if (state.t >= dur) { state.t = 0; state.playing = false; toggleBtn.innerHTML = '<i class="bi bi-play-fill"></i>'; }
+        seekEl.value = state.t;
+      }
+      state.last = now;
+      timeEl.textContent = fmt(state.t);
+
+      var w = cv.width, h = cv.height;
+      var grad = ctx.createLinearGradient(0, 0, w, h);
+      if (theme === 'winter') {
+        grad.addColorStop(0, '#0f172a'); grad.addColorStop(0.5, '#1e3a8a'); grad.addColorStop(1, '#312e81');
+      } else {
+        grad.addColorStop(0, '#0f172a'); grad.addColorStop(0.5, '#7c2d12'); grad.addColorStop(1, '#f59e0b');
+      }
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, w, h);
+
+      var phase = state.t * 1.4;
+      for (var i = 0; i < 18; i++) {
+        var x = ((i * 89 + phase * 36) % (w + 60)) - 30;
+        var y = (Math.sin(phase + i) * 0.35 + 0.5) * h;
+        ctx.beginPath();
+        ctx.arc(x, y, 4 + (i % 5) * 4, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(255,255,255,' + (0.08 + (i % 4) * 0.04) + ')';
+        ctx.fill();
+      }
+      ctx.fillStyle = 'rgba(255,255,255,0.88)';
+      ctx.font = '700 22px system-ui, sans-serif';
+      ctx.fillText(theme === 'winter' ? 'Winter Snowfall Cinema' : 'Mountain Sunrise Reel', 28, 66);
+      requestAnimationFrame(draw);
+    }
+    requestAnimationFrame(draw);
+
+    toggleBtn.addEventListener('click', function () {
+      state.playing = !state.playing;
+      toggleBtn.innerHTML = state.playing ? '<i class="bi bi-pause-fill"></i>' : '<i class="bi bi-play-fill"></i>';
+      if (state.playing) recordView(vid);
+      emitSync(vid, state.t, !state.playing);
+    });
+    seekEl.addEventListener('input', function () {
+      state.t = Number(seekEl.value);
+      emitSync(vid, state.t, !state.playing);
+    });
+    cinemaPlayers[vid] = {
+      sync: function (time, paused) {
+        state.t = Number(time || 0);
+        state.playing = !paused;
+        seekEl.value = state.t;
+        toggleBtn.innerHTML = state.playing ? '<i class="bi bi-pause-fill"></i>' : '<i class="bi bi-play-fill"></i>';
+      }
+    };
+  });
+
+  /* Receive Watch Together sync */
+  window.addEventListener('fm:watch:sync', function (e) {
+    var d = e.detail;
+    if (!d || Number(partySelect.value || 0) !== d.conversationId) return;
+    var vidEl = document.querySelector('video[data-video-id="' + d.videoId + '"]');
+    if (vidEl) {
+      if (Math.abs(vidEl.currentTime - d.time) > 1.5) vidEl.currentTime = d.time;
+      if (d.paused && !vidEl.paused) vidEl.pause();
+      if (!d.paused && vidEl.paused) vidEl.play().catch(function () {});
+    } else if (cinemaPlayers[d.videoId]) {
+      cinemaPlayers[d.videoId].sync(d.time, d.paused);
+    }
+    statusEl.textContent = d.byName + ' synced playback at ' + Math.floor(d.time) + 's';
+  });
+
+  /* Like & Comment */
+  document.addEventListener('click', function (e) {
+    var lb = e.target.closest('[data-watch-like]');
+    if (!lb) return;
+    var vid = lb.dataset.watchLike;
+    fetch('/watch/' + vid + '/like', {
+      method: 'POST',
+      headers: { 'Accept': 'application/json', 'X-CSRF-Token': CSRF },
+      credentials: 'same-origin'
+    }).then(function (r) { return r.json(); })
+      .then(function (j) {
+        if (typeof j.likeCount === 'number') {
+          lb.className = 'btn btn-sm rounded-pill px-3 ' + (j.liked ? 'btn-danger' : 'btn-outline-secondary');
+          lb.querySelector('i').className = 'bi me-1 ' + (j.liked ? 'bi-heart-fill' : 'bi-heart');
+          lb.querySelector('[data-watch-likes]').textContent = j.likeCount;
+        }
+      });
+  });
+
+  document.querySelectorAll('[data-watch-comment-form]').forEach(function (f) {
+    f.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var vid = f.dataset.watchCommentForm;
+      var inp = f.querySelector('input');
+      var text = inp.value.trim();
+      if (!text) return;
+      fetch('/watch/' + vid + '/comment', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-Token': CSRF },
+        body: JSON.stringify({ body: text }),
+        credentials: 'same-origin'
+      }).then(function (r) { return r.json(); })
+        .then(function (j) {
+          if (j.comment) {
+            inp.value = '';
+            var box = document.querySelector('[data-watch-comments="' + vid + '"]');
+            var row = document.createElement('div');
+            row.className = 'd-flex align-items-start gap-2 small';
+            var av = document.createElement('img');
+            av.src = j.comment.authorAvatar; av.className = 'rounded-circle object-fit-cover'; av.width = 24; av.height = 24;
+            var wrap = document.createElement('div'); wrap.className = 'min-w-0';
+            var strong = document.createElement('strong'); strong.textContent = j.comment.authorName + ' ';
+            var span = document.createElement('span'); span.className = 'text-body-secondary'; span.textContent = j.comment.body;
+            wrap.appendChild(strong); wrap.appendChild(span);
+            row.appendChild(av); row.appendChild(wrap);
+            box.appendChild(row);
+            var cnt = document.querySelector('[data-watch-ccount="' + vid + '"]');
+            if (cnt) cnt.textContent = String((parseInt(cnt.textContent, 10) || 0) + 1);
+          }
+        });
+    });
+  });
+})();
+</script>
+
+<%- include('../../partials/front-bottom') %>

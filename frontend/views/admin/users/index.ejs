@@ -2,18 +2,25 @@
 
 <div class="card shadow-sm">
   <div class="card-header bg-transparent py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
-    <h6 class="fw-bold mb-0"><%= __('Users Management') %> (<%= users.length %>)</h6>
-    <form action="/admin/users" method="GET" class="d-flex gap-2">
-      <input type="search" name="search" value="<%= search %>" class="form-control form-control-sm" placeholder="<%= __('Search name, phone, @username') %>">
-      <button type="submit" class="btn btn-sm btn-primary"><i class="bi bi-search"></i></button>
-      <% if (search) { %>
-        <a href="/admin/users" class="btn btn-sm btn-outline-secondary"><i class="bi bi-x-lg"></i></a>
+    <h6 class="fw-bold mb-0 tabular-nums"><%= __('Users Management') %> (<%= users.length %>)</h6>
+    <div class="d-flex flex-wrap align-items-center gap-2">
+      <form action="/admin/users" method="GET" class="d-flex gap-2">
+        <input type="search" name="search" value="<%= search %>" class="form-control form-control-sm" placeholder="<%= __('Search name, phone, @username') %>">
+        <button type="submit" class="btn btn-sm btn-primary"><i class="bi bi-search"></i></button>
+        <% if (search) { %>
+          <a href="/admin/users" class="btn btn-sm btn-outline-secondary"><i class="bi bi-x-lg"></i></a>
+        <% } %>
+      </form>
+      <% if (user.role === 'admin') { %>
+        <button type="button" class="btn btn-sm btn-success rounded-pill px-3 fw-semibold" data-bs-toggle="modal" data-bs-target="#createUserModal">
+          <i class="bi bi-person-plus-fill me-1"></i>Create User
+        </button>
       <% } %>
-    </form>
+    </div>
   </div>
 
   <div class="table-responsive">
-    <table class="table table-hover mb-0">
+    <table class="table table-hover align-middle mb-0">
       <thead class="table-light">
         <tr>
           <th>#</th>
@@ -25,7 +32,7 @@
           <th class="text-end"><%= __('Actions') %></th>
         </tr>
       </thead>
-      <tbody>
+      <tbody class="tabular-nums">
         <% for (const u of users) { %>
           <tr>
             <td class="text-body-secondary small"><%= u.id %></td>
@@ -33,7 +40,10 @@
               <div class="d-flex align-items-center gap-2">
                 <img src="<%= helpers.getUserAvatarUrl(user.id, u) %>" class="rounded-circle object-fit-cover" width="36" height="36" alt="">
                 <div>
-                  <a href="/admin/users/<%= u.id %>" class="fw-semibold text-decoration-none"><%= u.name %></a>
+                  <a href="/admin/users/<%= u.id %>" class="fw-semibold text-decoration-none">
+                    <%= u.name %>
+                    <% if (u.verified) { %><i class="bi bi-patch-check-fill text-primary ms-1"></i><% } %>
+                  </a>
                   <div class="text-body-secondary small"><%= u.username ? '@' + u.username : '—' %></div>
                 </div>
               </div>
@@ -53,7 +63,10 @@
                 <span class="badge text-bg-<%= u.role === 'admin' ? 'danger' : (u.role === 'moderator' ? 'info' : 'secondary') %> text-uppercase"><%= u.role %></span>
               <% } %>
             </td>
-            <td><span class="badge text-bg-warning bg-opacity-25 text-warning-emphasis"><%= u.activePlan %></span></td>
+            <td>
+              <span class="badge text-bg-warning bg-opacity-25 text-warning-emphasis"><%= u.activePlan %></span>
+              <% if (u.customMaxFileMb) { %><small class="text-body-secondary ms-1"><%= u.customMaxFileMb %>MB</small><% } %>
+            </td>
             <td>
               <% if (u.isBlocked) { %>
                 <span class="badge text-bg-danger"><%= __('Blocked') %></span>
@@ -92,5 +105,70 @@
     </table>
   </div>
 </div>
+
+<% if (user.role === 'admin') { %>
+<div class="modal fade" id="createUserModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content border-0 shadow">
+      <div class="modal-header">
+        <h5 class="modal-title fw-bold"><i class="bi bi-person-plus-fill text-success me-2"></i>Create New User</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <form action="/admin/users/create" method="POST">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <div class="modal-body">
+          <div class="mb-2">
+            <label class="form-label small fw-semibold"><%= __('Full Name') %></label>
+            <input type="text" name="name" class="form-control form-control-sm" required>
+          </div>
+          <div class="row g-2 mb-2">
+            <div class="col-6">
+              <label class="form-label small fw-semibold"><%= __('Phone') %></label>
+              <input type="text" name="phone" class="form-control form-control-sm" placeholder="+993 65 000000" required>
+            </div>
+            <div class="col-6">
+              <label class="form-label small fw-semibold"><%= __('Username') %></label>
+              <input type="text" name="username" class="form-control form-control-sm" placeholder="username">
+            </div>
+          </div>
+          <div class="mb-2">
+            <label class="form-label small fw-semibold"><%= __('Password') %></label>
+            <input type="password" name="password" class="form-control form-control-sm" minlength="6" required>
+          </div>
+          <div class="row g-2 mb-3">
+            <div class="col-4">
+              <label class="form-label small fw-semibold"><%= __('Role') %></label>
+              <select name="role" class="form-select form-select-sm">
+                <option value="user">user</option>
+                <option value="moderator">moderator</option>
+                <option value="admin">admin</option>
+              </select>
+            </div>
+            <div class="col-4">
+              <label class="form-label small fw-semibold"><%= __('Plan') %></label>
+              <select name="plan" class="form-select form-select-sm">
+                <% for (const p of plans) { %>
+                  <option value="<%= p.slug %>"><%= p.name %></option>
+                <% } %>
+              </select>
+            </div>
+            <div class="col-4">
+              <label class="form-label small fw-semibold">Stars</label>
+              <input type="number" name="stars" class="form-control form-control-sm" value="100" min="0">
+            </div>
+          </div>
+          <div class="form-check">
+            <input class="form-check-input" type="checkbox" name="verified" value="1" id="createUserVerified">
+            <label class="form-check-label small" for="createUserVerified">Verified Checkmark</label>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="submit" class="btn btn-success rounded-pill px-4 fw-semibold">Create User</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+<% } %>
 
 <%- include('../../partials/admin-bottom') %>
