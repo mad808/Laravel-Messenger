@@ -83,10 +83,14 @@ export function serializeMessageForViewer(msg: Message, viewerId: number, t: (k:
     .map((a) => ({
       id: a.id,
       url: storageUrl(a.filePath),
+      filePath: a.filePath,
       fileName: a.fileName,
       mimeType: a.mimeType,
       fileSize: a.fileSize,
-      isImage: a.mimeType.startsWith('image/'),
+      fileSizeFormatted: formatFileSize(a.fileSize),
+      fileBadge: getFileBadgeInfo(a.fileName, a.mimeType),
+      isImage: a.mimeType.startsWith('image/') && !a.fileName.toLowerCase().endsWith('.svg'),
+      isGifSticker: a.filePath.includes('gifs/'),
       isVideo: a.mimeType.startsWith('video/'),
       isAudio: a.mimeType.startsWith('audio/'),
     }));
@@ -212,13 +216,63 @@ export function populateLocals(req: Request, res: Response): void {
       getUserPlan: (uid: number) => store.getUserPlan(uid),
       getActiveSubscription: (uid: number) => store.getActiveSubscription(uid),
       getPrivacy: (uid: number) => store.getPrivacy(uid),
+      formatFileSize,
+      getFileBadgeInfo,
     },
   };
 }
 
+export function formatFileSize(bytes: number | null | undefined): string {
+  const b = Number(bytes || 0);
+  if (b <= 0) return '0 B';
+  if (b < 1024) return `${b} B`;
+  if (b < 1024 * 1024) return `${(b / 1024).toFixed(1)} KB`;
+  if (b < 1024 * 1024 * 1024) return `${(b / (1024 * 1024)).toFixed(1)} MB`;
+  return `${(b / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+}
+
+export function getFileBadgeInfo(fileName: string | null | undefined, mimeType?: string | null): {
+  label: string;
+  icon: string;
+  color: string;
+  bg: string;
+} {
+  const ext = path.extname(String(fileName || '')).toLowerCase().replace('.', '');
+  const mime = String(mimeType || '').toLowerCase();
+  if (ext === 'pdf' || mime === 'application/pdf') {
+    return { label: 'PDF', icon: 'bi-file-earmark-pdf-fill', color: '#dc2626', bg: 'rgba(220,38,38,0.12)' };
+  }
+  if (['doc', 'docx', 'rtf', 'odt'].includes(ext)) {
+    return { label: ext.toUpperCase(), icon: 'bi-file-earmark-word-fill', color: '#2563eb', bg: 'rgba(37,99,235,0.12)' };
+  }
+  if (['xls', 'xlsx', 'csv', 'ods'].includes(ext)) {
+    return { label: ext.toUpperCase(), icon: 'bi-file-earmark-excel-fill', color: '#16a34a', bg: 'rgba(22,163,74,0.12)' };
+  }
+  if (['ppt', 'pptx', 'odp'].includes(ext)) {
+    return { label: ext.toUpperCase(), icon: 'bi-file-earmark-ppt-fill', color: '#ea580c', bg: 'rgba(234,88,12,0.12)' };
+  }
+  if (['html', 'htm', 'css', 'js', 'ts', 'json', 'xml', 'md', 'py', 'sql'].includes(ext)) {
+    return { label: ext.toUpperCase(), icon: 'bi-file-earmark-code-fill', color: '#d97706', bg: 'rgba(217,119,6,0.13)' };
+  }
+  if (['zip', 'rar', '7z', 'tar', 'gz'].includes(ext)) {
+    return { label: ext.toUpperCase(), icon: 'bi-file-earmark-zip-fill', color: '#7c3aed', bg: 'rgba(124,58,237,0.12)' };
+  }
+  if (['txt', 'log'].includes(ext)) {
+    return { label: 'TXT', icon: 'bi-file-earmark-text-fill', color: '#475569', bg: 'rgba(71,85,105,0.12)' };
+  }
+  if (mime.startsWith('audio/') || ['mp3', 'wav', 'ogg', 'm4a', 'flac'].includes(ext)) {
+    return { label: (ext || 'AUDIO').toUpperCase(), icon: 'bi-file-earmark-music-fill', color: '#0891b2', bg: 'rgba(8,145,178,0.12)' };
+  }
+  if (mime.startsWith('video/') || ['mp4', 'webm', 'mov', 'mkv', 'avi'].includes(ext)) {
+    return { label: (ext || 'VIDEO').toUpperCase(), icon: 'bi-file-earmark-play-fill', color: '#4f46e5', bg: 'rgba(79,70,229,0.12)' };
+  }
+  return { label: (ext || 'FILE').toUpperCase().slice(0, 5), icon: 'bi-file-earmark-fill', color: '#334155', bg: 'rgba(51,65,85,0.12)' };
+}
+
+// Only block native OS executables/binaries; document & web files (.html, .docx, .xlsx, .pdf, .svg, etc.)
+// are permitted for upload and strictly served with Content-Disposition: attachment + sandboxed CSP.
 const BLOCKED_UPLOAD_EXTS = new Set([
-  '.html', '.htm', '.xhtml', '.svg', '.js', '.mjs', '.cjs', '.ts',
-  '.php', '.phtml', '.exe', '.msi', '.bat', '.cmd', '.sh', '.bash', '.dll',
+  '.exe', '.msi', '.bat', '.cmd', '.com', '.scr', '.pif', '.vbs', '.dll', '.sys',
 ]);
 
 export function createUploader(subFolder: string, maxMb: number, allowedMimes?: string[], allowBlockedExts = false) {

@@ -48,6 +48,59 @@ async function startServer(): Promise<void> {
   app.use(express.urlencoded({ extended: true, limit: '4mb' }));
   app.use(express.json({ limit: '4mb' }));
 
+  // Adjust session cookie flags dynamically: works in HTTPS third-party iframes (SameSite=None; Secure; Partitioned)
+  // AND over plain HTTP on localhost / Ubuntu IP reverse proxy (SameSite=Lax).
+  app.use((req, res, next) => {
+    const isHttps = req.secure || req.headers['x-forwarded-proto'] === 'https';
+    if (isHttps) {
+      const origSetHeader = res.setHeader.bind(res);
+      res.setHeader = ((name: string, value: number | string | readonly string[]) => {
+        if (name.toLowerCase() === 'set-cookie') {
+          const patch = (c: string) => {
+            if (!c.startsWith('fm_sid=')) return c;
+            let out = c.replace(/;\s*SameSite=Lax/gi, '; SameSite=None');
+            if (!/;\s*Secure/i.test(out)) out += '; Secure';
+            if (!/;\s*Partitioned/i.test(out)) out += '; Partitioned';
+            return out;
+          };
+          const patched = Array.isArray(value) ? value.map(patch) : patch(String(value));
+          return origSetHeader(name, patched);
+        }
+        return origSetHeader(name, value);
+      }) as typeof res.setHeader;
+    }
+    next();
+  });
+
+  // Safe static serving for user uploads: passive media renders inline, while HTML/SVG/XML/JS/DOCX/XLSX/PDF/etc.
+  // are forced to download as attachments inside a sandboxed CSP to prevent inline script execution.
+  const INLINE_SAFE_EXTS = new Set([
+    '.jpg', '.jpeg', '.png', '.webp', '.gif', '.ico', '.avif',
+    '.mp4', '.webm', '.mov', '.m4v',
+    '.mp3', '.wav', '.ogg', '.m4a', '.aac',
+  ]);
+  const BUILTIN_SAFE_SVG_RE = /^\/(?:gifs\/[a-z0-9_-]+\.svg|stories\/(?:winter-family-story|welcome-gift-story)\.svg)$/i;
+
+  const uploadSafetyMiddleware = (req: Request, res: Response, next: NextFunction) => {
+    const reqPath = (req.path || '').split('?')[0];
+    const ext = path.extname(reqPath).toLowerCase();
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('X-Download-Options', 'noopen');
+    if (INLINE_SAFE_EXTS.has(ext) || BUILTIN_SAFE_SVG_RE.test(reqPath)) {
+      if (ext === '.svg') {
+        res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; sandbox");
+      }
+      return next();
+    }
+    const baseName = path.basename(reqPath).replace(/[^a-zA-Z0-9._-]/g, '_') || 'download';
+    res.setHeader('Content-Disposition', `attachment; filename="${baseName}"`);
+    res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
+    next();
+  };
+
+  app.use('/uploads', uploadSafetyMiddleware);
+  app.use('/storage', uploadSafetyMiddleware);
+
   // Static assets from frontend/public/
   app.use(express.static(path.join(process.cwd(), 'frontend', 'public')));
   app.use('/storage', express.static(path.join(process.cwd(), 'frontend', 'public', 'uploads')));
@@ -291,6 +344,8 @@ async function startServer(): Promise<void> {
           const convId = Number(data.conversationId);
           const videoId = Number(data.videoId);
           if (!convId || !store.isParticipant(convId, userId)) return;
+          const timeVal = Number(data.time ?? data.currentTime ?? 0);
+          const isPaused = typeof data.paused === 'boolean' ? data.paused : data.action === 'pause';
           realtime.broadcastToConversation(
             convId,
             'watch:sync',
@@ -299,8 +354,11 @@ async function startServer(): Promise<void> {
               videoId,
               userId,
               userName: me?.name || 'User',
-              action: typeof data.action === 'string' ? data.action : 'play',
-              currentTime: Number(data.currentTime || 0),
+              byName: me?.name || 'User',
+              paused: isPaused,
+              action: isPaused ? 'pause' : 'play',
+              time: timeVal,
+              currentTime: timeVal,
             }),
             userId
           );

@@ -101,10 +101,18 @@ export function ensureCsrfToken(req: Request): string {
 export function verifyCsrfToken(req: Request): boolean {
   const expected = req.session?.csrfToken;
   if (!expected) return false;
+
+  const clean = (v: unknown): string | undefined => {
+    if (typeof v !== 'string') return undefined;
+    const t = v.trim();
+    if (!t || t === 'undefined' || t === 'null') return undefined;
+    return t;
+  };
+
   const provided =
-    (typeof req.headers['x-csrf-token'] === 'string' ? req.headers['x-csrf-token'] : undefined) ||
-    (typeof req.body?._csrf === 'string' ? req.body._csrf : undefined) ||
-    (typeof req.query?._csrf === 'string' ? req.query._csrf : undefined);
+    clean(req.headers['x-csrf-token']) ||
+    clean(req.body?._csrf) ||
+    clean(req.query?._csrf);
 
   if (!provided || provided.length !== expected.length) return false;
   try {

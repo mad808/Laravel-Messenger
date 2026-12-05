@@ -1,221 +1,531 @@
 <%- include('../../partials/front-top', { sidebarPartial: '../front/stories/sidebar', headerTitle: __('Stories'), searchPlaceholder: __('Search stories...') }) %>
 
 <style>
-  .st-side-title { padding:.5rem 1rem .35rem; font-size:.75rem; font-weight:700; letter-spacing:.05em; text-transform:uppercase; color:var(--bs-secondary-color); }
-  .st-side-row { display:flex; align-items:center; gap:.75rem; width:100%; padding:.6rem 1rem; border:0; background:transparent; color:var(--bs-body-color); border-bottom:1px solid var(--bs-border-color); transition:background-color .12s; }
-  .st-side-row:hover { background:var(--bs-tertiary-bg); }
-  .st-side-ico { width:38px; height:38px; flex:none; display:grid; place-items:center; border-radius:12px; background:rgba(var(--bs-primary-rgb), .12); color:var(--bs-primary); }
+  .st-side-title { padding:.5rem 1rem .35rem; font-size:.72rem; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:var(--fm-muted); }
+  .st-side-row { display:flex; align-items:center; gap:.75rem; width:100%; padding:.58rem 1rem; border:0; background:transparent; color:var(--fm-text); border-bottom:1px solid var(--fm-border); transition:background-color .12s; }
+  .st-side-row:hover { background:var(--fm-surface-subtle); }
+  .st-side-ico { width:36px; height:36px; flex:none; display:grid; place-items:center; border-radius:0; background:var(--fm-accent-soft); color:var(--fm-accent); }
 
-  .st-page { max-width:1100px; margin:0 auto; padding:1rem 1rem 2.5rem; }
-  .st-tray { display:flex; gap:.9rem; overflow-x:auto; padding:.25rem .25rem 1rem; scrollbar-width:none; }
+  /* Instagram-style Sharp Edge-to-Edge Layout */
+  .ig-wrap { max-width:920px; margin:0 auto; padding:1rem 1rem 3rem; display:grid; grid-template-columns:minmax(0, 540px) 280px; gap:2rem; justify-content:center; align-items:start; }
+  @media (max-width:1100px) { .ig-wrap { grid-template-columns:minmax(0, 560px); } .ig-rail { display:none; } }
+  @media (max-width:575.98px) { .ig-wrap { padding:0 0 2.5rem; } }
+
+  .ig-main { min-width:0; }
+
+  /* Horizontal circular Story Rings tray */
+  .st-tray {
+    display:flex; gap:.95rem; overflow-x:auto; padding:.9rem .85rem;
+    background:var(--fm-surface); border:1px solid var(--fm-border); border-radius:0;
+    scrollbar-width:none; margin-bottom:1rem;
+  }
+  @media (max-width:575.98px) { .st-tray { border-left:0; border-right:0; margin-bottom:0; } }
   .st-tray::-webkit-scrollbar { display:none; }
-  .st-user { flex:none; width:76px; border:0; background:transparent; padding:0; text-align:center; color:var(--bs-body-color); }
-  .st-ring { width:68px; height:68px; margin:0 auto .35rem; padding:3px; border-radius:50%; background:linear-gradient(135deg, #f59e0b, #ec4899, #8b5cf6); transition:transform .15s; }
-  .st-user:hover .st-ring { transform:scale(1.05); }
-  .st-ring.seen { background:var(--bs-border-color); }
-  .st-ring img { width:100%; height:100%; border-radius:50%; object-fit:cover; border:3px solid var(--bs-body-bg); background:var(--bs-body-bg); }
-  .st-add .st-ring { background:transparent; border:2px dashed var(--bs-primary); display:grid; place-items:center; color:var(--bs-primary); font-size:1.5rem; }
-  .st-user small { display:block; font-size:.74rem; line-height:1.2; }
+  .st-user { flex:none; width:72px; border:0; background:transparent; padding:0; text-align:center; color:var(--fm-text); cursor:pointer; }
+  .st-ring {
+    width:64px; height:64px; margin:0 auto .35rem; padding:2.5px; border-radius:50%;
+    background:linear-gradient(45deg, #f09433 0%, #e6683c 25%, #dc2743 50%, #cc2366 75%, #bc1888 100%);
+    transition:transform .14s;
+  }
+  .st-user:hover .st-ring { transform:scale(1.04); }
+  .st-ring.seen { background:var(--fm-border-strong); }
+  .st-ring img { width:100%; height:100%; border-radius:50%; object-fit:cover; border:2.5px solid var(--fm-surface); background:var(--fm-surface); display:block; }
+  .st-add .st-ring {
+    background:var(--fm-surface-subtle); border:1.5px dashed var(--fm-accent);
+    display:grid; place-items:center; color:var(--fm-accent); font-size:1.35rem;
+  }
+  .st-user small { display:block; font-size:.71rem; line-height:1.2; font-weight:600; }
 
-  .st-seg { display:inline-flex; gap:4px; padding:4px; border-radius:12px; background:var(--bs-tertiary-bg); border:1px solid var(--bs-border-color); }
-  .st-seg button { border:0; background:transparent; padding:.42rem .9rem; border-radius:9px; font-size:.82rem; font-weight:700; color:var(--bs-secondary-color); }
-  .st-seg button.active { background:var(--bs-body-bg); color:var(--bs-primary); box-shadow:0 1px 3px rgba(0,0,0,.08); }
+  /* Clean Instagram Underline Tabs */
+  .ig-tabs {
+    display:flex; align-items:center; justify-content:space-between;
+    border-bottom:1px solid var(--fm-border); margin-bottom:1rem; padding:0 .25rem;
+  }
+  @media (max-width:575.98px) { .ig-tabs { padding:0 .75rem; background:var(--fm-surface); margin-bottom:.5rem; } }
+  .ig-tab-group { display:flex; gap:1.25rem; }
+  .ig-tab {
+    border:0; background:transparent; padding:.68rem .15rem; font-size:.8rem; font-weight:700;
+    letter-spacing:.04em; text-transform:uppercase; color:var(--fm-muted);
+    border-bottom:2px solid transparent; margin-bottom:-1px; cursor:pointer;
+    transition:color .12s, border-color .12s;
+  }
+  .ig-tab:hover { color:var(--fm-text); }
+  .ig-tab.active { color:var(--fm-text); border-bottom-color:var(--fm-text); }
 
-  /* TikTok-style Vertical Snap Feed */
-  .tt-feed { max-width:440px; margin:0 auto; display:flex; flex-direction:column; gap:1.25rem; }
-  .tt-card { position:relative; aspect-ratio:9 / 15; max-height:76vh; width:100%; border-radius:24px; overflow:hidden; background:#090d16; box-shadow:0 16px 40px rgba(0,0,0,.22); }
-  .tt-card > img, .tt-card > video { width:100%; height:100%; object-fit:cover; display:block; cursor:pointer; }
-  .tt-rail { position:absolute; right:.75rem; bottom:4.5rem; display:flex; flex-direction:column; gap:.75rem; z-index:4; }
-  .tt-act { width:46px; height:46px; border:0; border-radius:50%; background:rgba(15,23,42,.58); color:#fff; backdrop-filter:blur(6px); display:grid; place-items:center; font-size:1.2rem; position:relative; }
-  .tt-act span { position:absolute; bottom:-16px; font-size:.68rem; font-weight:700; color:#fff; text-shadow:0 1px 3px #000; }
-  .tt-act.liked { color:#fb7185; }
-  .tt-info { position:absolute; inset:auto 0 0 0; padding:3rem 4.2rem .95rem 1rem; color:#fff; background:linear-gradient(to top, rgba(0,0,0,.86), transparent); pointer-events:none; }
+  /* Sharp, UNROUNDED Instagram Scrolling Feed Posts */
+  .ig-feed { display:flex; flex-direction:column; gap:1.25rem; }
+  @media (max-width:575.98px) { .ig-feed { gap:.65rem; } }
+  .ig-post {
+    background:var(--fm-surface);
+    border:1px solid var(--fm-border);
+    border-radius:0;
+    overflow:hidden;
+  }
+  @media (max-width:575.98px) { .ig-post { border-left:0; border-right:0; } }
 
-  .st-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(170px, 1fr)); gap:.9rem; }
-  .st-card { position:relative; aspect-ratio:3 / 4; overflow:hidden; border:0; padding:0; border-radius:18px; background:#090d16; transition:transform .2s; cursor:pointer; }
-  .st-card:hover { transform:translateY(-3px); }
-  .st-card > img, .st-card > video { width:100%; height:100%; object-fit:cover; display:block; }
-  .st-shade { position:absolute; inset:auto 0 0 0; padding:2.2rem .7rem .65rem; text-align:left; color:#fff; background:linear-gradient(to top, rgba(0,0,0,.86), transparent); }
-  .st-left { position:absolute; top:.55rem; left:.55rem; padding:.18rem .55rem; border-radius:999px; font-size:.66rem; font-weight:600; color:#fff; background:rgba(0,0,0,.6); }
+  .ig-post-head {
+    display:flex; align-items:center; justify-content:space-between; gap:.65rem;
+    padding:.7rem .85rem;
+  }
+  .ig-post-author { display:flex; align-items:center; gap:.6rem; min-width:0; cursor:pointer; }
+  .ig-post-av {
+    width:36px; height:36px; border-radius:50%; object-fit:cover; flex:none;
+    padding:1.5px; background:linear-gradient(45deg, #f09433, #dc2743, #bc1888);
+  }
+  .ig-post-av.seen { background:var(--fm-border-strong); }
+  .ig-post-name { font-weight:700; font-size:.87rem; line-height:1.15; }
+  .ig-post-sub { font-size:.73rem; color:var(--fm-muted); }
 
-  .st-drop { display:grid; place-items:center; gap:.25rem; padding:1.75rem 1rem; text-align:center; cursor:pointer; border:2px dashed var(--bs-border-color); border-radius:14px; background:var(--bs-tertiary-bg); }
+  /* UNROUNDED Media Stage (click -> fullscreen WITH sound, in-feed video autoplays MUTED) */
+  .ig-media {
+    position:relative; width:100%; background:#06090f; border-radius:0; overflow:hidden;
+    cursor:pointer; user-select:none; -webkit-user-select:none;
+    border-top:1px solid var(--fm-border); border-bottom:1px solid var(--fm-border);
+  }
+  .ig-media img, .ig-media video {
+    width:100%; max-height:660px; min-height:280px; object-fit:cover; display:block; border-radius:0;
+  }
+  .ig-media-sound {
+    position:absolute; right:.75rem; bottom:.75rem; width:32px; height:32px;
+    background:rgba(0,0,0,.68); color:#fff; display:grid; place-items:center;
+    font-size:.86rem; border-radius:0; pointer-events:none;
+  }
+  .ig-media-hint {
+    position:absolute; left:.75rem; bottom:.75rem; padding:.22rem .55rem;
+    background:rgba(0,0,0,.62); color:#fff; font-size:.69rem; font-weight:600;
+    letter-spacing:.02em; opacity:0; transition:opacity .18s; pointer-events:none;
+  }
+  .ig-media:hover .ig-media-hint { opacity:1; }
+
+  /* Heart burst animation on double-click / double-tap */
+  .ig-heart-burst {
+    position:absolute; inset:0; display:grid; place-items:center; pointer-events:none;
+    font-size:5.2rem; color:#fff; opacity:0; transform:scale(0.4);
+    text-shadow:0 8px 30px rgba(0,0,0,.5);
+    transition:opacity .24s ease, transform .24s cubic-bezier(.16,1,.3,1);
+  }
+  .ig-heart-burst.pop { opacity:1; transform:scale(1.1); }
+
+  /* Sharp unrounded document card inside Instagram feed */
+  .ig-doc-stage {
+    padding:3.25rem 1.75rem; text-align:center;
+    background:linear-gradient(180deg, var(--fm-surface-subtle), var(--fm-surface));
+    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:.8rem;
+    min-height:280px;
+  }
+  .ig-doc-icon {
+    width:78px; height:78px; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    color:#fff; border-radius:0; box-shadow:0 12px 28px rgba(15,23,42,.16);
+  }
+  .ig-doc-icon i { font-size:2.1rem; line-height:1; }
+  .ig-doc-icon small { font-size:.62rem; font-weight:800; letter-spacing:.08em; margin-top:4px; font-family:"JetBrains Mono", monospace; }
+
+  /* Bottom Actions, Likes, Username & Description */
+  .ig-actions {
+    display:flex; align-items:center; justify-content:space-between;
+    padding:.55rem .85rem .2rem;
+  }
+  .ig-act-left { display:flex; align-items:center; gap:.2rem; }
+  .ig-act-btn {
+    width:38px; height:38px; border:0; background:transparent; color:var(--fm-text);
+    display:inline-grid; place-items:center; font-size:1.32rem; cursor:pointer;
+    transition:transform .12s, color .12s; padding:0;
+  }
+  .ig-act-btn:hover { opacity:.72; }
+  .ig-act-btn:active { transform:scale(0.86); }
+  .ig-act-btn.liked { color:#ef4444; }
+
+  .ig-body { padding:0 .9rem .85rem; }
+  .ig-likes { font-weight:700; font-size:.86rem; margin-bottom:.25rem; font-variant-numeric:tabular-nums; }
+  .ig-caption { font-size:.88rem; line-height:1.45; margin-bottom:.25rem; word-break:break-word; }
+  .ig-caption strong { font-weight:700; margin-right:.35rem; }
+  .ig-time { font-size:.7rem; text-transform:uppercase; letter-spacing:.04em; color:var(--fm-muted); }
+
+  .ig-reply-bar {
+    display:flex; align-items:center; gap:.5rem; padding:.55rem .9rem;
+    border-top:1px solid var(--fm-border); background:var(--fm-surface);
+  }
+  .ig-reply-bar input {
+    flex:1; border:0; background:transparent; color:var(--fm-text); font-size:.85rem; outline:none;
+    padding:.2rem 0;
+  }
+  .ig-reply-bar button {
+    border:0; background:transparent; color:var(--fm-accent); font-weight:700; font-size:.82rem;
+    padding:.2rem .35rem; cursor:pointer;
+  }
+  .ig-reply-bar button:disabled { opacity:.4; }
+
+  /* Sharp 3-col Instagram Grid View */
+  .ig-grid { display:grid; grid-template-columns:repeat(3, 1fr); gap:2px; background:var(--fm-border); }
+  .ig-grid-item {
+    position:relative; aspect-ratio:1 / 1; background:#090d16; overflow:hidden; cursor:pointer; border-radius:0;
+  }
+  .ig-grid-item img, .ig-grid-item video { width:100%; height:100%; object-fit:cover; display:block; border-radius:0; }
+  .ig-grid-type {
+    position:absolute; top:.45rem; right:.45rem; color:#fff; font-size:.95rem;
+    text-shadow:0 2px 6px rgba(0,0,0,.75);
+  }
+  .ig-grid-hover {
+    position:absolute; inset:0; background:rgba(0,0,0,.45); color:#fff;
+    display:flex; align-items:center; justify-content:center; gap:.9rem;
+    font-weight:700; font-size:.86rem; opacity:0; transition:opacity .15s;
+    font-variant-numeric:tabular-nums;
+  }
+  .ig-grid-item:hover .ig-grid-hover { opacity:1; }
+
+  /* Sticky Desktop Side Rail */
+  .ig-rail { position:sticky; top:1rem; display:flex; flex-direction:column; gap:1rem; }
+  .ig-rail-box { background:var(--fm-surface); border:1px solid var(--fm-border); padding:1rem; border-radius:0; }
+
+  /* Upload Dropzone */
+  .st-drop {
+    display:grid; place-items:center; gap:.3rem; padding:1.75rem 1rem; text-align:center;
+    cursor:pointer; border:1.5px dashed var(--fm-border-strong); border-radius:0;
+    background:var(--fm-surface-subtle); transition:border-color .15s;
+  }
+  .st-drop:hover { border-color:var(--fm-accent); }
   .st-drop input { display:none; }
-  #storyPreview img, #storyPreview video { max-width:100%; max-height:240px; border-radius:12px; }
+  #storyPreview img, #storyPreview video { max-width:100%; max-height:260px; border-radius:0; }
 
-  /* Fullscreen Story Viewer */
-  .sv { position:fixed; inset:0; z-index:2000; display:none; align-items:center; justify-content:center; background:rgba(5, 8, 18, .94); backdrop-filter:blur(8px); }
+  /* Fullscreen Story Viewer (Sharp, Unrounded, WITH SOUND on click) */
+  .sv {
+    position:fixed; inset:0; z-index:2050; display:none; align-items:center; justify-content:center;
+    background:#000;
+  }
   .sv.show { display:flex; }
-  .sv-box { position:relative; width:min(100vw, 430px); height:min(100dvh, 780px); background:#000; overflow:hidden; border-radius:20px; box-shadow:0 20px 60px rgba(0,0,0,.7); }
-  @media (max-width:575.98px) { .sv-box { width:100vw; height:100dvh; border-radius:0; } }
-  .sv-stage { position:absolute; inset:0; display:grid; place-items:center; }
-  .sv-stage img, .sv-stage video { width:100%; height:100%; object-fit:contain; }
-  .sv-top { position:absolute; inset:0 0 auto 0; z-index:4; padding:.8rem .9rem 2.5rem; color:#fff; background:linear-gradient(to bottom, rgba(0,0,0,.78), transparent); }
-  .sv-bars { display:flex; gap:4px; margin-bottom:.65rem; }
-  .sv-bars span { flex:1; height:3px; border-radius:3px; background:rgba(255,255,255,.32); overflow:hidden; }
+  .sv-box {
+    position:relative; width:100vw; height:100dvh; max-width:560px; background:#000;
+    overflow:hidden; border-radius:0;
+  }
+  .sv-stage { position:absolute; inset:0; display:grid; place-items:center; background:#000; }
+  .sv-stage img, .sv-stage video { width:100%; height:100%; object-fit:contain; border-radius:0; }
+  .sv-top {
+    position:absolute; inset:0 0 auto 0; z-index:4;
+    padding:calc(.85rem + env(safe-area-inset-top)) .95rem 2.6rem;
+    color:#fff; background:linear-gradient(to bottom, rgba(0,0,0,.82), transparent);
+  }
+  .sv-bars { display:flex; gap:3px; margin-bottom:.65rem; }
+  .sv-bars span { flex:1; height:2.5px; background:rgba(255,255,255,.32); overflow:hidden; }
   .sv-bars span i { display:block; height:100%; width:0; background:#fff; }
   .sv-who { display:flex; align-items:center; gap:.55rem; }
-  .sv-who img { width:38px; height:38px; border-radius:50%; object-fit:cover; border:2px solid rgba(255,255,255,.6); }
-  .sv-ctrl { width:34px; height:34px; border:0; border-radius:50%; background:rgba(255,255,255,.15); color:#fff; display:grid; place-items:center; }
-  .sv-zone { position:absolute; top:4.5rem; bottom:4.5rem; z-index:2; width:36%; border:0; background:transparent; }
-  .sv-zone.l { left:0; } .sv-zone.r { right:0; width:64%; }
-  .sv-bottom { position:absolute; inset:auto 0 0 0; z-index:4; padding:2rem .9rem .9rem; color:#fff; background:linear-gradient(to top, rgba(0,0,0,.86), transparent); }
-  .sv-caption { font-size:.92rem; text-align:center; margin-bottom:.6rem; text-shadow:0 1px 4px rgba(0,0,0,.8); }
-  .sv-arrow { position:absolute; top:50%; translate:0 -50%; z-index:5; width:44px; height:44px; border:0; border-radius:50%; background:rgba(255,255,255,.15); color:#fff; font-size:1.2rem; display:none; }
-  @media (min-width:576px) { .sv-arrow { display:grid; place-items:center; } }
-  .sv-arrow.l { right:calc(50% + 225px + 16px); } .sv-arrow.r { left:calc(50% + 225px + 16px); }
+  .sv-who img { width:36px; height:36px; border-radius:50%; object-fit:cover; border:1.5px solid rgba(255,255,255,.7); }
+  .sv-ctrl {
+    width:36px; height:36px; border:0; border-radius:0; background:rgba(255,255,255,.14);
+    color:#fff; display:grid; place-items:center; cursor:pointer;
+  }
+  .sv-ctrl:hover { background:rgba(255,255,255,.26); }
+  .sv-zone { position:absolute; top:4.8rem; bottom:6rem; z-index:2; width:32%; border:0; background:transparent; }
+  .sv-zone.l { left:0; } .sv-zone.r { right:0; width:68%; }
+  .sv-bottom {
+    position:absolute; inset:auto 0 0 0; z-index:4;
+    padding:2.4rem .95rem calc(.95rem + env(safe-area-inset-bottom));
+    color:#fff; background:linear-gradient(to top, rgba(0,0,0,.88), transparent);
+  }
+  .sv-caption { font-size:.94rem; line-height:1.4; margin-bottom:.65rem; text-shadow:0 1px 4px rgba(0,0,0,.9); }
+  .sv-arrow {
+    position:absolute; top:50%; translate:0 -50%; z-index:5; width:46px; height:46px;
+    border:1px solid rgba(255,255,255,.2); border-radius:0; background:rgba(0,0,0,.55);
+    color:#fff; font-size:1.25rem; display:none; cursor:pointer;
+  }
+  @media (min-width:680px) { .sv-arrow { display:grid; place-items:center; } }
+  .sv-arrow.l { left:1.5rem; } .sv-arrow.r { right:1.5rem; }
 </style>
 
-<div class="st-page">
-  <div class="st-tray">
-    <button type="button" class="st-user st-add" data-bs-toggle="modal" data-bs-target="#addStoryModal">
-      <div class="st-ring"><i class="bi bi-plus-lg"></i></div>
-      <small class="fw-semibold"><%= __('Add Story') %></small>
-    </button>
-
-    <% groups.forEach((g, gi) => { %>
-      <button type="button" class="st-user" data-open-group="<%= gi %>" data-open-index="0">
-        <div class="st-ring <%= (!g.mine && g.items.every(x => x.viewedByMe)) ? 'seen' : '' %>">
-          <img src="<%= g.avatar %>" alt="<%= g.name %>" loading="lazy">
-        </div>
-        <small class="text-truncate fw-semibold"><%= g.name %></small>
+<div class="ig-wrap">
+  <div class="ig-main">
+    <!-- Circular Instagram Story Rings -->
+    <div class="st-tray">
+      <button type="button" class="st-user st-add" data-bs-toggle="modal" data-bs-target="#addStoryModal">
+        <div class="st-ring"><i class="bi bi-plus-lg"></i></div>
+        <small><%= __('Your story') %></small>
       </button>
-    <% }) %>
-  </div>
 
-  <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
-    <div class="st-seg">
-      <button type="button" class="active" data-st-tab="feed"><i class="bi bi-collection-play me-1"></i><%= __('Feed') %></button>
-      <button type="button" data-st-tab="grid"><i class="bi bi-grid me-1"></i><%= __('Grid') %></button>
-      <button type="button" data-st-tab="archive"><i class="bi bi-archive me-1"></i><%= __('Archive') %> (<%= archivedStories.length %>)</button>
-    </div>
-    <button class="btn btn-primary btn-sm rounded-pill px-3 fw-semibold" data-bs-toggle="modal" data-bs-target="#addStoryModal">
-      <i class="bi bi-plus-lg me-1"></i><%= __('Add Story') %>
-    </button>
-  </div>
-
-  <!-- 1. TikTok Feed View -->
-  <div id="stPane-feed">
-    <% if (totalCount === 0) { %>
-      <div class="text-center py-5 border border-dashed rounded-4 text-body-secondary">
-        <i class="bi bi-camera-reels fs-1 d-block mb-2 opacity-50"></i>
-        <h5 class="fw-bold text-body"><%= __('No active stories right now.') %></h5>
-        <button class="btn btn-primary rounded-pill px-4 mt-2" data-bs-toggle="modal" data-bs-target="#addStoryModal">
-          <i class="bi bi-plus-circle me-1"></i><%= __('Add Story') %>
-        </button>
-      </div>
-    <% } else { %>
-      <div class="tt-feed">
-        <% groups.forEach((g, gi) => { %>
-          <% g.items.forEach((s, si) => { %>
-            <article class="tt-card">
-              <% if (s.type === 'video') { %>
-                <video src="<%= s.src %>" controls playsinline preload="metadata"></video>
-              <% } else { %>
-                <img src="<%= s.src %>" alt="" loading="lazy" data-open-group="<%= gi %>" data-open-index="<%= si %>">
-              <% } %>
-
-              <div class="tt-rail">
-                <button type="button" class="tt-act <%= s.likedByMe ? 'liked' : '' %>" data-story-like="<%= s.id %>">
-                  <i class="bi <%= s.likedByMe ? 'bi-heart-fill' : 'bi-heart' %>"></i>
-                  <span data-story-likes="<%= s.id %>"><%= s.likeCount %></span>
-                </button>
-                <button type="button" class="tt-act" data-open-group="<%= gi %>" data-open-index="<%= si %>" title="Fullscreen">
-                  <i class="bi bi-arrows-fullscreen"></i>
-                  <span><%= s.viewCount %></span>
-                </button>
-                <% if (g.mine) { %>
-                  <button type="button" class="tt-act" data-edit-story="<%= s.id %>" data-story-caption="<%= s.caption %>" title="<%= __('Edit') %>">
-                    <i class="bi bi-pencil"></i>
-                  </button>
-                <% } %>
-              </div>
-
-              <div class="tt-info">
-                <div class="d-flex align-items-center gap-2 mb-1">
-                  <img src="<%= g.avatar %>" class="rounded-circle border border-white" style="width:32px;height:32px;object-fit:cover;" alt="">
-                  <strong class="text-truncate"><%= g.name %></strong>
-                  <% if (g.verified) { %><i class="bi bi-patch-check-fill text-info"></i><% } %>
-                  <small class="opacity-75 ms-1"><%= s.time %></small>
-                </div>
-                <% if (s.caption) { %><p class="small mb-0"><%= s.caption %></p><% } %>
-              </div>
-            </article>
-          <% }) %>
-        <% }) %>
-      </div>
-    <% } %>
-  </div>
-
-  <!-- 2. Grid View -->
-  <div id="stPane-grid" class="d-none">
-    <div class="st-grid">
       <% groups.forEach((g, gi) => { %>
-        <% g.items.forEach((s, si) => { %>
-          <div class="st-card" data-open-group="<%= gi %>" data-open-index="<%= si %>">
-            <% if (s.type === 'video') { %>
-              <video src="<%= s.src %>#t=0.3" preload="metadata" muted playsinline></video>
-            <% } else { %>
-              <img src="<%= s.src %>" alt="" loading="lazy">
-            <% } %>
-            <span class="st-left"><%= s.left %></span>
-            <span class="st-shade">
-              <div class="fw-bold small text-truncate"><%= g.name %></div>
-              <small class="opacity-75"><%= s.time %> · ❤️ <%= s.likeCount %></small>
-            </span>
+        <button type="button" class="st-user" data-open-group="<%= gi %>" data-open-index="0">
+          <div class="st-ring <%= (!g.mine && g.items.every(x => x.viewedByMe)) ? 'seen' : '' %>">
+            <img src="<%= g.avatar %>" alt="<%= g.name %>" loading="lazy">
           </div>
-        <% }) %>
+          <small class="text-truncate"><%= g.name %></small>
+        </button>
       <% }) %>
     </div>
-  </div>
 
-  <!-- 3. My Archive & History -->
-  <div id="stPane-archive" class="d-none">
-    <% if (archivedStories.length === 0) { %>
-      <div class="text-center py-5 border border-dashed rounded-4 text-body-secondary">
-        <i class="bi bi-archive fs-1 d-block mb-2 opacity-50"></i>
-        <h6 class="fw-bold text-body"><%= __('No archived stories yet.') %></h6>
+    <!-- Tabs -->
+    <div class="ig-tabs">
+      <div class="ig-tab-group">
+        <button type="button" class="ig-tab active" data-st-tab="feed"><i class="bi bi-view-stacked me-1"></i><%= __('Feed') %></button>
+        <button type="button" class="ig-tab" data-st-tab="grid"><i class="bi bi-grid-3x3 me-1"></i><%= __('Grid') %></button>
+        <button type="button" class="ig-tab" data-st-tab="archive"><i class="bi bi-archive me-1"></i><%= __('Archive') %> (<%= archivedStories.length %>)</button>
       </div>
-    <% } else { %>
-      <div class="row g-3">
-        <% for (const ar of archivedStories) { %>
-          <div class="col-6 col-md-4 col-lg-3">
-            <div class="card border h-100 overflow-hidden" style="border-radius:16px;">
-              <div class="bg-black" style="aspect-ratio:3/4;">
-                <% if (ar.type === 'video') { %>
-                  <video src="<%= ar.src %>" controls playsinline class="w-100 h-100 object-fit-cover"></video>
-                <% } else { %>
-                  <img src="<%= ar.src %>" class="w-100 h-100 object-fit-cover" alt="">
+      <button class="btn btn-primary btn-sm rounded-0 px-3 fw-bold" data-bs-toggle="modal" data-bs-target="#addStoryModal">
+        <i class="bi bi-plus-lg me-1"></i><%= __('Post') %>
+      </button>
+    </div>
+
+    <!-- 1. Instagram Scrolling Feed (Sharp, Unrounded) -->
+    <div id="stPane-feed">
+      <% if (totalCount === 0) { %>
+        <div class="ig-post text-center py-5 px-4 text-body-secondary">
+          <i class="bi bi-camera-reels fs-1 d-block mb-2 opacity-50"></i>
+          <h5 class="fw-bold text-body mb-1"><%= __('No active stories yet') %></h5>
+          <p class="small mb-3"><%= __('Share a photo, video, GIF, or document (PDF, DOCX, XLSX, HTML).') %></p>
+          <button class="btn btn-primary rounded-0 px-4 fw-bold" data-bs-toggle="modal" data-bs-target="#addStoryModal">
+            <i class="bi bi-plus-lg me-1"></i><%= __('Add Story') %>
+          </button>
+        </div>
+      <% } else { %>
+        <div class="ig-feed">
+          <% groups.forEach((g, gi) => { %>
+            <% g.items.forEach((s, si) => { %>
+              <article class="ig-post" data-story-id="<%= s.id %>" data-search-item="<%= (g.name + ' ' + (s.caption || '') + ' ' + (s.fileName || '')).toLowerCase() %>">
+                <!-- Post Header -->
+                <div class="ig-post-head">
+                  <div class="ig-post-author" data-open-group="<%= gi %>" data-open-index="<%= si %>">
+                    <img src="<%= g.avatar %>" class="ig-post-av <%= (!g.mine && s.viewedByMe) ? 'seen' : '' %>" alt="<%= g.name %>">
+                    <div class="min-w-0">
+                      <div class="ig-post-name text-truncate">
+                        <%= g.name %>
+                        <% if (g.verified) { %><i class="bi bi-patch-check-fill fm-verified ms-1"></i><% } %>
+                      </div>
+                      <div class="ig-post-sub text-truncate">
+                        <%= g.username ? '@' + g.username + ' · ' : '' %><%= s.time %> · <%= s.left %>
+                      </div>
+                    </div>
+                  </div>
+                  <% if (g.mine) { %>
+                    <div class="dropdown">
+                      <button type="button" class="icon-btn" data-bs-toggle="dropdown" aria-label="Post options">
+                        <i class="bi bi-three-dots"></i>
+                      </button>
+                      <ul class="dropdown-menu dropdown-menu-end shadow-lg border rounded-0">
+                        <li>
+                          <button type="button" class="dropdown-item" data-edit-story="<%= s.id %>" data-story-caption="<%= s.caption %>">
+                            <i class="bi bi-pencil me-2"></i><%= __('Edit Caption / Archive') %>
+                          </button>
+                        </li>
+                        <li>
+                          <form action="/stories/<%= s.id %>/delete" method="POST" data-confirm="Delete this story?">
+                            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                            <button type="submit" class="dropdown-item text-danger"><i class="bi bi-trash me-2"></i><%= __('Delete') %></button>
+                          </form>
+                        </li>
+                      </ul>
+                    </div>
+                  <% } %>
+                </div>
+
+                <!-- Sharp UNROUNDED Media Frame (plays MUTED on scroll, click -> fullscreen WITH SOUND) -->
+                <div class="ig-media" data-ig-media data-open-group="<%= gi %>" data-open-index="<%= si %>" data-like-id="<%= s.id %>">
+                  <% if (s.type === 'video') { %>
+                    <video src="<%= s.src %>" muted loop playsinline preload="metadata" data-ig-autoplay></video>
+                    <span class="ig-media-sound" title="Muted preview — click for fullscreen with sound"><i class="bi bi-volume-mute-fill"></i></span>
+                    <span class="ig-media-hint"><i class="bi bi-volume-up-fill me-1"></i><%= __('Tap for fullscreen with sound') %></span>
+                  <% } else if (s.type === 'file') {
+                       const fb = s.fileBadge || { label: 'FILE', icon: 'bi-file-earmark-fill', color: '#334155' };
+                  %>
+                    <div class="ig-doc-stage">
+                      <div class="ig-doc-icon" style="background:<%= fb.color %>;">
+                        <i class="bi <%= fb.icon %>"></i>
+                        <small><%= fb.label %></small>
+                      </div>
+                      <div class="px-3" style="max-width:100%;">
+                        <div class="fw-bold text-truncate" style="font-size:1rem;"><%= s.fileName %></div>
+                        <div class="small text-body-secondary tabular-nums mt-1"><%= fb.label %><%= s.fileSizeFormatted ? ' · ' + s.fileSizeFormatted : '' %></div>
+                      </div>
+                      <a href="<%= s.src %>" download="<%= s.fileName %>" class="btn btn-dark btn-sm rounded-0 px-3 fw-semibold" onclick="event.stopPropagation();">
+                        <i class="bi bi-download me-1"></i><%= __('Download File') %>
+                      </a>
+                    </div>
+                  <% } else { %>
+                    <img src="<%= s.src %>" alt="<%= s.caption || g.name %>" loading="lazy">
+                    <span class="ig-media-hint"><i class="bi bi-arrows-fullscreen me-1"></i><%= __('Tap to view fullscreen') %></span>
+                  <% } %>
+                  <div class="ig-heart-burst" aria-hidden="true"><i class="bi bi-heart-fill"></i></div>
+                </div>
+
+                <!-- Bottom Action Row -->
+                <div class="ig-actions">
+                  <div class="ig-act-left">
+                    <button type="button" class="ig-act-btn <%= s.likedByMe ? 'liked' : '' %>" data-story-like="<%= s.id %>" aria-label="Like">
+                      <i class="bi <%= s.likedByMe ? 'bi-heart-fill' : 'bi-heart' %>"></i>
+                    </button>
+                    <% if (!g.mine) { %>
+                      <button type="button" class="ig-act-btn" data-focus-reply="<%= s.id %>" aria-label="Reply">
+                        <i class="bi bi-chat"></i>
+                      </button>
+                    <% } %>
+                    <button type="button" class="ig-act-btn" data-open-group="<%= gi %>" data-open-index="<%= si %>" aria-label="Fullscreen">
+                      <i class="bi bi-arrows-angle-expand" style="font-size:1.05rem;"></i>
+                    </button>
+                    <a href="<%= s.src %>" download="<%= s.fileName %>" class="ig-act-btn text-decoration-none" title="<%= __('Download') %>" aria-label="Download">
+                      <i class="bi bi-download" style="font-size:1.1rem;"></i>
+                    </a>
+                  </div>
+                  <div class="small text-body-secondary tabular-nums">
+                    <i class="bi bi-eye me-1"></i><%= s.viewCount %>
+                  </div>
+                </div>
+
+                <!-- Bottom Likes + Username + Description -->
+                <div class="ig-body">
+                  <div class="ig-likes">
+                    <span data-story-likes="<%= s.id %>"><%= s.likeCount %></span> <%= __('likes') %>
+                  </div>
+                  <div class="ig-caption">
+                    <strong><%= g.username || g.name %></strong>
+                    <% if (s.caption) { %>
+                      <span><%= s.caption %></span>
+                    <% } else if (s.type === 'file') { %>
+                      <span class="text-body-secondary"><%= __('Shared document') %>: <%= s.fileName %></span>
+                    <% } else { %>
+                      <span class="text-body-secondary"><%= s.type === 'video' ? __('Shared a video') : __('Shared a moment') %></span>
+                    <% } %>
+                  </div>
+                  <div class="ig-time"><%= s.time %></div>
+                </div>
+
+                <% if (!g.mine) { %>
+                  <form class="ig-reply-bar" data-ig-reply-form="<%= s.id %>">
+                    <input type="text" id="igReply-<%= s.id %>" placeholder="<%= __('Reply to') %> <%= g.name %>..." maxlength="500" autocomplete="off">
+                    <button type="submit"><%= __('Send') %></button>
+                  </form>
                 <% } %>
+              </article>
+            <% }) %>
+          <% }) %>
+        </div>
+      <% } %>
+    </div>
+
+    <!-- 2. Sharp 3-Column Instagram Grid View -->
+    <div id="stPane-grid" class="d-none">
+      <% if (totalCount === 0) { %>
+        <div class="ig-post text-center py-5 text-body-secondary small"><%= __('No active stories yet') %></div>
+      <% } else { %>
+        <div class="ig-grid">
+          <% groups.forEach((g, gi) => { %>
+            <% g.items.forEach((s, si) => { %>
+              <div class="ig-grid-item" data-open-group="<%= gi %>" data-open-index="<%= si %>">
+                <% if (s.type === 'video') { %>
+                  <video src="<%= s.src %>" muted loop playsinline preload="metadata" data-hover-play></video>
+                  <span class="ig-grid-type"><i class="bi bi-play-fill"></i></span>
+                <% } else if (s.type === 'file') {
+                     const fb = s.fileBadge || { label: 'FILE', icon: 'bi-file-earmark-fill', color: '#334155' };
+                %>
+                  <div class="w-100 h-100 d-flex flex-column align-items-center justify-content-center p-2 text-white text-center" style="background:<%= fb.color %>;">
+                    <i class="bi <%= fb.icon %> fs-2"></i>
+                    <small class="fw-bold font-mono mt-1" style="font-size:.66rem;"><%= fb.label %></small>
+                    <small class="text-truncate w-100 px-1 opacity-75" style="font-size:.66rem;"><%= s.fileName %></small>
+                  </div>
+                <% } else { %>
+                  <img src="<%= s.src %>" alt="<%= s.caption || g.name %>" loading="lazy">
+                <% } %>
+                <div class="ig-grid-hover">
+                  <span><i class="bi bi-heart-fill me-1"></i><%= s.likeCount %></span>
+                  <span><i class="bi bi-eye-fill me-1"></i><%= s.viewCount %></span>
+                </div>
               </div>
-              <div class="card-body p-2">
-                <div class="small fw-semibold text-truncate mb-1"><%= ar.caption || ar.createdAtHuman %></div>
-                <div class="text-body-secondary mb-2 tabular-nums" style="font-size:.72rem;"><i class="bi bi-eye"></i> <%= ar.viewCount %> · ❤️ <%= ar.likeCount %></div>
-                <div class="d-flex gap-1">
-                  <form action="/stories/<%= ar.id %>/restore" method="POST" class="flex-grow-1">
-                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-                    <button type="submit" class="btn btn-primary btn-sm w-100 rounded-pill"><%= __('Restore') %></button>
-                  </form>
-                  <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill" data-edit-story="<%= ar.id %>" data-story-caption="<%= ar.caption %>"><i class="bi bi-pencil"></i></button>
-                  <form action="/stories/<%= ar.id %>/delete" method="POST">
-                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-                    <button type="submit" class="btn btn-outline-danger btn-sm rounded-pill"><i class="bi bi-trash"></i></button>
-                  </form>
+            <% }) %>
+          <% }) %>
+        </div>
+      <% } %>
+    </div>
+
+    <!-- 3. My Archive & History (Sharp cards) -->
+    <div id="stPane-archive" class="d-none">
+      <% if (archivedStories.length === 0) { %>
+        <div class="ig-post text-center py-5 text-body-secondary">
+          <i class="bi bi-archive fs-1 d-block mb-2 opacity-50"></i>
+          <h6 class="fw-bold text-body mb-0"><%= __('No archived stories yet.') %></h6>
+        </div>
+      <% } else { %>
+        <div class="row g-2">
+          <% for (const ar of archivedStories) { %>
+            <div class="col-6 col-sm-4">
+              <div class="ig-post h-100 d-flex flex-column">
+                <div class="bg-black" style="aspect-ratio:4/5;">
+                  <% if (ar.type === 'video') { %>
+                    <video src="<%= ar.src %>" muted playsinline preload="metadata" data-hover-play class="w-100 h-100 object-fit-cover"></video>
+                  <% } else if (ar.type === 'file') {
+                       const afb = ar.fileBadge || { label: 'FILE', icon: 'bi-file-earmark-fill', color: '#334155' };
+                  %>
+                    <div class="w-100 h-100 d-flex flex-column align-items-center justify-content-center text-white p-2" style="background:<%= afb.color %>;">
+                      <i class="bi <%= afb.icon %> fs-1"></i>
+                      <small class="font-mono fw-bold mt-1"><%= afb.label %></small>
+                    </div>
+                  <% } else { %>
+                    <img src="<%= ar.src %>" class="w-100 h-100 object-fit-cover" alt="">
+                  <% } %>
+                </div>
+                <div class="p-2 mt-auto">
+                  <div class="small fw-semibold text-truncate mb-1"><%= ar.caption || ar.fileName || ar.createdAtHuman %></div>
+                  <div class="text-body-secondary mb-2 tabular-nums" style="font-size:.7rem;">
+                    <i class="bi bi-eye"></i> <%= ar.viewCount %> · <i class="bi bi-heart"></i> <%= ar.likeCount %>
+                  </div>
+                  <div class="d-flex gap-1">
+                    <form action="/stories/<%= ar.id %>/restore" method="POST" class="flex-grow-1">
+                      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                      <button type="submit" class="btn btn-primary btn-sm w-100 rounded-0"><%= __('Restore') %></button>
+                    </form>
+                    <button type="button" class="btn btn-outline-secondary btn-sm rounded-0" data-edit-story="<%= ar.id %>" data-story-caption="<%= ar.caption %>"><i class="bi bi-pencil"></i></button>
+                    <form action="/stories/<%= ar.id %>/delete" method="POST">
+                      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                      <button type="submit" class="btn btn-outline-danger btn-sm rounded-0"><i class="bi bi-trash"></i></button>
+                    </form>
+                  </div>
                 </div>
               </div>
             </div>
-          </div>
-        <% } %>
-      </div>
-    <% } %>
+          <% } %>
+        </div>
+      <% } %>
+    </div>
   </div>
+
+  <!-- Sticky Right Panel (Desktop only — keeps feed balanced) -->
+  <aside class="ig-rail">
+    <div class="ig-rail-box">
+      <div class="d-flex align-items-center gap-3 mb-3">
+        <img src="<%= helpers.getUserAvatarUrl(user.id, user) %>" class="rounded-circle object-fit-cover" style="width:48px;height:48px;" alt="<%= user.name %>">
+        <div class="min-w-0">
+          <div class="fw-bold small text-truncate"><%= user.name %></div>
+          <div class="text-body-secondary text-truncate" style="font-size:.75rem;"><%= user.username ? '@' + user.username : user.phone %></div>
+        </div>
+      </div>
+      <button type="button" class="btn btn-primary w-100 rounded-0 fw-bold btn-sm py-2" data-bs-toggle="modal" data-bs-target="#addStoryModal">
+        <i class="bi bi-plus-lg me-1"></i><%= __('Share Story or File') %>
+      </button>
+      <div class="d-flex justify-content-between text-center pt-3 mt-3 border-top tabular-nums">
+        <div>
+          <div class="fw-bold"><%= totalCount %></div>
+          <small class="text-body-secondary" style="font-size:.7rem;"><%= __('Active') %></small>
+        </div>
+        <div>
+          <div class="fw-bold"><%= myStories.length %></div>
+          <small class="text-body-secondary" style="font-size:.7rem;"><%= __('Yours') %></small>
+        </div>
+        <div>
+          <div class="fw-bold"><%= archivedStories.length %></div>
+          <small class="text-body-secondary" style="font-size:.7rem;"><%= __('Archived') %></small>
+        </div>
+      </div>
+    </div>
+
+    <div class="ig-rail-box">
+      <div class="small fw-bold text-uppercase text-body-secondary mb-2" style="letter-spacing:.05em;font-size:.71rem;"><%= __('Supported uploads') %></div>
+      <p class="small text-body-secondary mb-0">
+        Photos, GIFs, Videos (MP4/WebM/MOV), and Documents (PDF, DOCX, XLSX, PPTX, HTML, TXT, ZIP) up to <strong class="tabular-nums"><%= maxUploadMb %> MB</strong>.
+      </p>
+    </div>
+  </aside>
 </div>
 
-<!-- Add Story Modal -->
+<!-- Add Story Modal (Images, Videos, GIFs, AND Office/HTML Documents) -->
 <div class="modal fade" id="addStoryModal" tabindex="-1" aria-hidden="true">
   <div class="modal-dialog modal-dialog-centered">
-    <div class="modal-content border-0 shadow">
-      <div class="modal-header border-bottom-0 pb-0">
-        <h5 class="modal-title fw-bold"><i class="bi bi-plus-circle text-primary me-2"></i><%= __('Add New Story') %></h5>
+    <div class="modal-content shadow-lg rounded-0">
+      <div class="modal-header border-bottom">
+        <h5 class="modal-title fw-bold"><%= __('Share Story or File') %></h5>
         <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
       </div>
       <form action="/stories?_csrf=<%= encodeURIComponent(csrfToken) %>" method="POST" enctype="multipart/form-data" id="storyForm">
@@ -223,19 +533,20 @@
         <div class="modal-body">
           <label class="st-drop" for="storyMedia">
             <i class="bi bi-cloud-arrow-up fs-2 text-primary"></i>
-            <span class="fw-semibold"><%= __('Select Image, GIF or Video') %></span>
-            <small class="text-body-secondary">Max <%= maxUploadMb %> MB · <%= maxStorySec %>s (JPG, PNG, WEBP, GIF, MP4, WEBM)</small>
-            <input type="file" name="media" id="storyMedia" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm" required>
+            <span class="fw-bold small"><%= __('Choose Photo, Video, GIF or Document') %></span>
+            <small class="text-body-secondary">JPG, PNG, WEBP, GIF, MP4, WEBM, MOV, PDF, DOCX, XLSX, HTML, ZIP · Max <%= maxUploadMb %> MB</small>
+            <input type="file" name="media" id="storyMedia" required>
           </label>
           <div id="storyError" class="text-danger small mt-2 d-none"></div>
-          <div id="storyPreview" class="text-center mt-3 d-none"></div>
+          <div id="storyPreview" class="mt-3 d-none"></div>
           <div class="mt-3">
-            <input type="text" name="caption" class="form-control" maxlength="220" placeholder="<%= __('Caption (Optional)') %>">
+            <label class="form-label small fw-semibold"><%= __('Description / Caption') %></label>
+            <textarea name="caption" class="form-control rounded-0" rows="2" maxlength="220" placeholder="<%= __('Write a caption...') %>"></textarea>
           </div>
         </div>
-        <div class="modal-footer border-top-0 pt-0">
-          <button type="button" class="btn btn-light rounded-pill" data-bs-dismiss="modal"><%= __('Cancel') %></button>
-          <button type="submit" class="btn btn-primary rounded-pill fw-bold px-4" id="storySubmit" disabled><%= __('Upload Story') %></button>
+        <div class="modal-footer border-top">
+          <button type="button" class="btn btn-light rounded-0" data-bs-dismiss="modal"><%= __('Cancel') %></button>
+          <button type="submit" class="btn btn-primary rounded-0 fw-bold px-4" id="storySubmit" disabled><%= __('Publish') %></button>
         </div>
       </form>
     </div>
@@ -245,7 +556,7 @@
 <!-- Edit Story Modal -->
 <div class="modal fade" id="editStoryModal" tabindex="-1" aria-hidden="true">
   <div class="modal-dialog modal-dialog-centered">
-    <div class="modal-content border-0 shadow">
+    <div class="modal-content shadow-lg rounded-0">
       <div class="modal-header">
         <h5 class="modal-title fw-bold"><%= __('Edit Story') %></h5>
         <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
@@ -255,7 +566,7 @@
         <div class="modal-body">
           <div class="mb-3">
             <label class="form-label small fw-semibold"><%= __('Caption') %></label>
-            <input type="text" name="caption" id="editStoryCaption" class="form-control" maxlength="220">
+            <input type="text" name="caption" id="editStoryCaption" class="form-control rounded-0" maxlength="220">
           </div>
           <div class="form-check">
             <input class="form-check-input" type="checkbox" name="archive" value="1" id="editStoryArchive">
@@ -263,7 +574,7 @@
           </div>
         </div>
         <div class="modal-footer">
-          <button type="submit" class="btn btn-primary rounded-pill px-4"><%= __('Save Changes') %></button>
+          <button type="submit" class="btn btn-primary rounded-0 px-4 fw-bold"><%= __('Save Changes') %></button>
         </div>
       </form>
     </div>
@@ -273,7 +584,7 @@
 <!-- Story Viewers Modal -->
 <div class="modal fade" id="storyViewersModal" tabindex="-1" aria-hidden="true">
   <div class="modal-dialog modal-dialog-centered">
-    <div class="modal-content border-0 shadow">
+    <div class="modal-content shadow-lg rounded-0">
       <div class="modal-header">
         <h5 class="modal-title fw-bold"><%= __('Story Viewers') %></h5>
         <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
@@ -283,60 +594,107 @@
   </div>
 </div>
 
-<!-- Fullscreen Story Viewer -->
+<!-- Fullscreen Story Viewer (Sharp, Unrounded, Plays WITH SOUND on click) -->
 <div class="sv" id="sv" role="dialog" aria-modal="true">
-  <button type="button" class="sv-arrow l" id="svPrev"><i class="bi bi-chevron-left"></i></button>
+  <button type="button" class="sv-arrow l" id="svPrev" aria-label="Previous"><i class="bi bi-chevron-left"></i></button>
   <div class="sv-box" id="svBox">
     <div class="sv-top">
       <div class="sv-bars" id="svBars"></div>
       <div class="sv-who">
         <img id="svAvatar" src="" alt="">
         <div class="min-w-0">
-          <div class="fw-bold text-truncate" id="svName"></div>
-          <small id="svTime" class="opacity-75"></small>
+          <div class="fw-bold text-truncate small" id="svName"></div>
+          <small id="svTime" class="opacity-75" style="font-size:.72rem;"></small>
         </div>
         <div class="d-flex align-items-center gap-1 ms-auto">
           <button type="button" class="sv-ctrl" id="svPause" title="Pause/Play"><i class="bi bi-pause-fill"></i></button>
           <button type="button" class="sv-ctrl d-none" id="svMute" title="Mute/Unmute"><i class="bi bi-volume-up-fill"></i></button>
+          <a href="#" id="svDownload" download class="sv-ctrl text-decoration-none" title="<%= __('Download') %>"><i class="bi bi-download"></i></a>
           <button type="button" class="sv-ctrl d-none" id="svEditBtn" title="<%= __('Edit') %>"><i class="bi bi-pencil"></i></button>
           <form method="POST" id="svDeleteForm" class="d-none m-0">
             <input type="hidden" name="_csrf" value="<%= csrfToken %>">
             <button type="submit" class="sv-ctrl text-danger" title="<%= __('Delete') %>"><i class="bi bi-trash"></i></button>
           </form>
-          <button type="button" class="sv-ctrl" id="svClose"><i class="bi bi-x-lg"></i></button>
+          <button type="button" class="sv-ctrl" id="svClose" aria-label="Close"><i class="bi bi-x-lg"></i></button>
         </div>
       </div>
     </div>
 
     <div class="sv-stage" id="svStage"></div>
-    <button type="button" class="sv-zone l" id="svZoneL"></button>
-    <button type="button" class="sv-zone r" id="svZoneR"></button>
+    <button type="button" class="sv-zone l" id="svZoneL" aria-label="Previous story"></button>
+    <button type="button" class="sv-zone r" id="svZoneR" aria-label="Next story"></button>
 
     <div class="sv-bottom">
       <div class="sv-caption d-none" id="svCaption"></div>
       <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
-        <button type="button" class="btn btn-dark btn-sm bg-opacity-75 rounded-pill px-3 d-none" id="svViewCountBtn">
-          <i class="bi bi-eye me-1"></i><span id="svViewCount">0</span> <%= __('Views') %>
+        <button type="button" class="btn btn-dark btn-sm bg-opacity-75 rounded-0 px-3 d-none" id="svViewCountBtn">
+          <i class="bi bi-eye me-1"></i><span id="svViewCount" class="tabular-nums">0</span> <%= __('Views') %>
         </button>
-        <button type="button" class="btn btn-dark btn-sm bg-opacity-75 rounded-pill px-3 ms-auto" id="svLikeBtn">
-          <i class="bi bi-heart me-1" id="svLikeIcon"></i><span id="svLikeCount">0</span>
+        <button type="button" class="btn btn-dark btn-sm bg-opacity-75 rounded-0 px-3 ms-auto" id="svLikeBtn">
+          <i class="bi bi-heart me-1" id="svLikeIcon"></i><span id="svLikeCount" class="tabular-nums">0</span>
         </button>
       </div>
       <form id="svReplyForm" class="d-flex gap-2 d-none">
-        <input type="text" id="svReplyInput" class="form-control form-control-sm rounded-pill bg-dark bg-opacity-50 text-white border-secondary" placeholder="<%= __('Reply to story...') %>" maxlength="500">
-        <button type="submit" class="btn btn-primary btn-sm rounded-pill px-3"><i class="bi bi-send-fill"></i></button>
+        <input type="text" id="svReplyInput" class="form-control form-control-sm rounded-0 bg-dark bg-opacity-75 text-white border-secondary" placeholder="<%= __('Reply to story...') %>" maxlength="500">
+        <button type="submit" class="btn btn-primary btn-sm rounded-0 px-3 fw-semibold"><i class="bi bi-send-fill"></i></button>
       </form>
     </div>
   </div>
-  <button type="button" class="sv-arrow r" id="svNext"><i class="bi bi-chevron-right"></i></button>
+  <button type="button" class="sv-arrow r" id="svNext" aria-label="Next"><i class="bi bi-chevron-right"></i></button>
 </div>
 
 <script>
 (function () {
   var groups = <%- JSON.stringify(groups) %>;
   var MAX_MB = <%= maxUploadMb %>;
-  var CSRF = window.__CSRF_TOKEN__;
-  var IMG_MS = 6000;
+  var IMG_MS = 6500;
+
+  function csrf() {
+    return (typeof window.getCsrfToken === 'function') ? window.getCsrfToken() : (window.__CSRF_TOKEN__ || '');
+  }
+  function escapeHtml(s) {
+    return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+  function clientFileBadge(fileName) {
+    var name = String(fileName || '').toLowerCase();
+    var ext = name.indexOf('.') !== -1 ? name.split('.').pop() : '';
+    if (ext === 'pdf') return { label: 'PDF', icon: 'bi-file-earmark-pdf-fill', color: '#dc2626' };
+    if (['doc','docx','rtf','odt'].indexOf(ext) !== -1) return { label: ext.toUpperCase(), icon: 'bi-file-earmark-word-fill', color: '#2563eb' };
+    if (['xls','xlsx','csv','ods'].indexOf(ext) !== -1) return { label: ext.toUpperCase(), icon: 'bi-file-earmark-excel-fill', color: '#16a34a' };
+    if (['ppt','pptx','odp'].indexOf(ext) !== -1) return { label: ext.toUpperCase(), icon: 'bi-file-earmark-ppt-fill', color: '#ea580c' };
+    if (['html','htm','css','js','ts','json','xml','md','py','sql'].indexOf(ext) !== -1) return { label: ext.toUpperCase(), icon: 'bi-file-earmark-code-fill', color: '#d97706' };
+    if (['zip','rar','7z','tar','gz'].indexOf(ext) !== -1) return { label: ext.toUpperCase(), icon: 'bi-file-earmark-zip-fill', color: '#7c3aed' };
+    if (['txt','log'].indexOf(ext) !== -1) return { label: 'TXT', icon: 'bi-file-earmark-text-fill', color: '#475569' };
+    return { label: (ext || 'FILE').toUpperCase().slice(0, 5), icon: 'bi-file-earmark-fill', color: '#334155' };
+  }
+
+  /* Autoplay feed videos MUTED when scrolled into view */
+  var autoVideos = Array.from(document.querySelectorAll('video[data-ig-autoplay]'));
+  var viewerOpen = false;
+  if ('IntersectionObserver' in window && autoVideos.length > 0) {
+    var io = new IntersectionObserver(function (entries) {
+      if (viewerOpen) return;
+      entries.forEach(function (entry) {
+        var vid = entry.target;
+        vid.muted = true;
+        if (entry.isIntersecting && entry.intersectionRatio >= 0.45) {
+          vid.play().catch(function () {});
+        } else {
+          vid.pause();
+        }
+      });
+    }, { threshold: [0, 0.45, 0.8] });
+    autoVideos.forEach(function (v) { io.observe(v); });
+  }
+  function pauseFeedVideos() { autoVideos.forEach(function (v) { v.pause(); }); }
+
+  /* Grid hover muted preview */
+  document.querySelectorAll('video[data-hover-play]').forEach(function (v) {
+    var parent = v.closest('.ig-grid-item, .ig-post');
+    if (!parent) return;
+    parent.addEventListener('mouseenter', function () { v.muted = true; v.play().catch(function () {}); });
+    parent.addEventListener('mouseleave', function () { v.pause(); v.currentTime = 0; });
+  });
 
   /* Section Tabs */
   document.querySelectorAll('[data-st-tab]').forEach(function (btn) {
@@ -346,40 +704,53 @@
       ['feed', 'grid', 'archive'].forEach(function (p) {
         document.getElementById('stPane-' + p).classList.toggle('d-none', p !== t);
       });
+      if (t !== 'feed') pauseFeedVideos();
     });
   });
 
-  /* Edit story modal */
-  var editModal = new bootstrap.Modal(document.getElementById('editStoryModal'));
+  /* Edit & Like & Focus Reply */
+  var editModalEl = document.getElementById('editStoryModal');
   document.addEventListener('click', function (e) {
     var eb = e.target.closest('[data-edit-story]');
     if (eb) {
       document.getElementById('editStoryForm').action = '/stories/' + eb.dataset.editStory + '/edit';
       document.getElementById('editStoryCaption').value = eb.dataset.storyCaption || '';
       document.getElementById('editStoryArchive').checked = false;
-      editModal.show();
+      bootstrap.Modal.getOrCreateInstance(editModalEl).show();
       return;
     }
     var lb = e.target.closest('[data-story-like]');
     if (lb) {
-      toggleStoryLike(Number(lb.dataset.storyLike), lb);
+      toggleStoryLike(Number(lb.dataset.storyLike), false);
+      return;
+    }
+    var fr = e.target.closest('[data-focus-reply]');
+    if (fr) {
+      var inp = document.getElementById('igReply-' + fr.dataset.focusReply);
+      if (inp) { inp.focus(); inp.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+      return;
     }
   });
 
-  function toggleStoryLike(sid, btn) {
+  function toggleStoryLike(sid, onlyIfNotLiked) {
+    if (onlyIfNotLiked) {
+      var already = false;
+      groups.forEach(function (g) { g.items.forEach(function (it) { if (it.id === sid && it.likedByMe) already = true; }); });
+      if (already) return;
+    }
     fetch('/stories/' + sid + '/like', {
       method: 'POST',
-      headers: { 'Accept': 'application/json', 'X-CSRF-Token': CSRF },
+      headers: { 'Accept': 'application/json', 'X-CSRF-Token': csrf(), 'X-Requested-With': 'XMLHttpRequest' },
       credentials: 'same-origin'
     }).then(function (r) { return r.json(); })
       .then(function (j) {
         if (typeof j.likeCount === 'number') {
           document.querySelectorAll('[data-story-likes="' + sid + '"]').forEach(function (el) { el.textContent = j.likeCount; });
-          if (btn) {
-            btn.classList.toggle('liked', j.liked);
-            var i = btn.querySelector('i');
+          document.querySelectorAll('[data-story-like="' + sid + '"]').forEach(function (b) {
+            b.classList.toggle('liked', j.liked);
+            var i = b.querySelector('i');
             if (i) i.className = j.liked ? 'bi bi-heart-fill' : 'bi bi-heart';
-          }
+          });
           groups.forEach(function (g) {
             g.items.forEach(function (item) {
               if (item.id === sid) { item.likeCount = j.likeCount; item.likedByMe = j.liked; }
@@ -390,28 +761,88 @@
             document.getElementById('svLikeIcon').className = j.liked ? 'bi bi-heart-fill text-danger me-1' : 'bi bi-heart me-1';
           }
         }
-      });
+      }).catch(function () {});
   }
 
-  /* Story Viewer */
+  /* Inline Instagram feed quick DM reply */
+  document.querySelectorAll('[data-ig-reply-form]').forEach(function (f) {
+    f.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var sid = f.dataset.igReplyForm;
+      var inp = f.querySelector('input');
+      var btn = f.querySelector('button');
+      var text = inp.value.trim();
+      if (!text) return;
+      btn.disabled = true;
+      fetch('/stories/' + sid + '/reply', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-Token': csrf(), 'X-Requested-With': 'XMLHttpRequest' },
+        body: JSON.stringify({ body: text }),
+        credentials: 'same-origin'
+      }).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+        .then(function (res) {
+          if (res.ok && res.j.ok) {
+            inp.value = '';
+            if (window.toastr) toastr.success('Reply sent to chat!');
+          } else if (window.toastr) {
+            toastr.error(res.j.error || 'Could not send reply');
+          }
+        }).finally(function () { btn.disabled = false; });
+    });
+  });
+
+  /* Single click -> open Fullscreen WITH SOUND; Double-click -> heart burst + like */
+  var clickTimers = new WeakMap();
+  document.querySelectorAll('[data-ig-media]').forEach(function (mediaEl) {
+    mediaEl.addEventListener('click', function (e) {
+      if (e.target.closest('a')) return;
+      var prev = clickTimers.get(mediaEl);
+      if (prev) {
+        clearTimeout(prev);
+        clickTimers.delete(mediaEl);
+        var burst = mediaEl.querySelector('.ig-heart-burst');
+        if (burst) {
+          burst.classList.add('pop');
+          setTimeout(function () { burst.classList.remove('pop'); }, 650);
+        }
+        toggleStoryLike(Number(mediaEl.dataset.likeId), true);
+      } else {
+        var t = setTimeout(function () {
+          clickTimers.delete(mediaEl);
+          open(+mediaEl.dataset.openGroup, +mediaEl.dataset.openIndex || 0);
+        }, 210);
+        clickTimers.set(mediaEl, t);
+      }
+    });
+  });
+
+  /* Fullscreen Story Viewer */
   var sv = document.getElementById('sv');
   var stage = document.getElementById('svStage');
   var bars = document.getElementById('svBars');
   var pauseBtn = document.getElementById('svPause');
   var muteBtn = document.getElementById('svMute');
+  var dlBtn = document.getElementById('svDownload');
   var editBtn = document.getElementById('svEditBtn');
   var delForm = document.getElementById('svDeleteForm');
   var captionEl = document.getElementById('svCaption');
   var viewCountBtn = document.getElementById('svViewCountBtn');
   var replyForm = document.getElementById('svReplyForm');
   var replyInput = document.getElementById('svReplyInput');
-  var viewersModal = new bootstrap.Modal(document.getElementById('storyViewersModal'));
+  var viewersModalEl = document.getElementById('storyViewersModal');
 
   var gi = 0, ii = 0, raf = null, paused = false, muted = false, elapsed = 0, lastTs = 0, curVideo = null;
 
   function stop() {
     if (raf) cancelAnimationFrame(raf);
-    raf = null; curVideo = null; stage.innerHTML = '';
+    raf = null;
+    if (curVideo) { curVideo.pause(); curVideo.src = ''; }
+    curVideo = null;
+    stage.innerHTML = '';
+  }
+
+  function syncMuteIcon() {
+    muteBtn.innerHTML = muted ? '<i class="bi bi-volume-mute-fill"></i>' : '<i class="bi bi-volume-up-fill"></i>';
   }
 
   function render() {
@@ -423,9 +854,11 @@
 
     document.getElementById('svAvatar').src = g.avatar;
     document.getElementById('svName').textContent = g.name;
-    document.getElementById('svTime').textContent = s.time;
+    document.getElementById('svTime').textContent = s.time + ' · ' + s.left;
     document.getElementById('svLikeCount').textContent = s.likeCount || 0;
     document.getElementById('svLikeIcon').className = s.likedByMe ? 'bi bi-heart-fill text-danger me-1' : 'bi bi-heart me-1';
+    dlBtn.href = s.src;
+    dlBtn.setAttribute('download', s.fileName || 'story');
 
     if (s.caption) { captionEl.textContent = s.caption; captionEl.classList.remove('d-none'); }
     else { captionEl.classList.add('d-none'); }
@@ -455,20 +888,51 @@
 
     fetch('/stories/' + s.id + '/view', {
       method: 'POST',
-      headers: { 'X-CSRF-Token': CSRF },
+      headers: { 'X-CSRF-Token': csrf(), 'X-Requested-With': 'XMLHttpRequest' },
       credentials: 'same-origin'
     }).catch(function () {});
 
     if (s.type === 'video') {
       muteBtn.classList.remove('d-none');
+      muted = false;
+      syncMuteIcon();
       var v = document.createElement('video');
-      v.src = s.src; v.autoplay = true; v.playsInline = true; v.muted = muted;
+      v.src = s.src;
+      v.autoplay = true;
+      v.playsInline = true;
+      v.muted = false;
       curVideo = v;
       v.addEventListener('timeupdate', function () {
         if (v.duration) fill.style.width = (v.currentTime / v.duration * 100) + '%';
       });
       v.addEventListener('ended', next);
       stage.appendChild(v);
+      var playPromise = v.play();
+      if (playPromise && playPromise.catch) {
+        playPromise.catch(function () {
+          // If browser blocks unmuted autoplay, start muted and let user unmute with one tap
+          muted = true;
+          v.muted = true;
+          syncMuteIcon();
+          v.play().catch(function () {});
+        });
+      }
+    } else if (s.type === 'file') {
+      muteBtn.classList.add('d-none');
+      var fb = s.fileBadge || clientFileBadge(s.fileName);
+      var card = document.createElement('div');
+      card.className = 'text-center text-white p-4';
+      card.style.cssText = 'position:relative;z-index:3;max-width:380px;';
+      card.innerHTML =
+        '<div class="mx-auto mb-3 d-flex flex-column align-items-center justify-content-center" style="width:96px;height:96px;background:' + escapeHtml(fb.color) + ';">' +
+        '  <i class="bi ' + escapeHtml(fb.icon) + '" style="font-size:2.6rem;"></i>' +
+        '  <small class="font-mono fw-bold" style="font-size:.66rem;">' + escapeHtml(fb.label) + '</small>' +
+        '</div>' +
+        '<h5 class="fw-bold mb-1 text-break">' + escapeHtml(s.fileName) + '</h5>' +
+        '<p class="small text-white-50 tabular-nums mb-3">' + escapeHtml(fb.label) + (s.fileSizeFormatted ? ' · ' + escapeHtml(s.fileSizeFormatted) : '') + '</p>' +
+        '<a href="' + escapeHtml(s.src) + '" download="' + escapeHtml(s.fileName) + '" class="btn btn-light rounded-0 px-4 fw-bold"><i class="bi bi-download me-1"></i>Download</a>';
+      stage.appendChild(card);
+      fill.style.width = '100%';
     } else {
       muteBtn.classList.add('d-none');
       var im = document.createElement('img');
@@ -485,8 +949,18 @@
     }
   }
 
-  function open(g, i) { gi = g; ii = i; sv.classList.add('show'); render(); }
-  function close() { stop(); sv.classList.remove('show'); }
+  function open(g, i) {
+    viewerOpen = true;
+    pauseFeedVideos();
+    gi = g; ii = i;
+    sv.classList.add('show');
+    render();
+  }
+  function close() {
+    stop();
+    sv.classList.remove('show');
+    viewerOpen = false;
+  }
   function next() {
     if (ii < groups[gi].items.length - 1) ii++;
     else if (gi < groups.length - 1) { gi++; ii = 0; }
@@ -501,15 +975,17 @@
   function togglePause() {
     paused = !paused;
     pauseBtn.innerHTML = paused ? '<i class="bi bi-play-fill"></i>' : '<i class="bi bi-pause-fill"></i>';
-    if (curVideo) { paused ? curVideo.pause() : curVideo.play(); }
+    if (curVideo) { paused ? curVideo.pause() : curVideo.play().catch(function () {}); }
   }
 
   document.querySelectorAll('[data-open-group]').forEach(function (el) {
+    if (el.hasAttribute('data-ig-media')) return;
     el.addEventListener('click', function () {
       if (window.closeSidebar) window.closeSidebar();
       open(+el.dataset.openGroup, +el.dataset.openIndex || 0);
     });
   });
+
   document.getElementById('svClose').addEventListener('click', close);
   document.getElementById('svNext').addEventListener('click', next);
   document.getElementById('svPrev').addEventListener('click', prev);
@@ -518,7 +994,7 @@
   pauseBtn.addEventListener('click', togglePause);
   document.getElementById('svLikeBtn').addEventListener('click', function () {
     var s = groups[gi] && groups[gi].items[ii];
-    if (s) toggleStoryLike(s.id, null);
+    if (s) toggleStoryLike(s.id, false);
   });
   editBtn.addEventListener('click', function () {
     var s = groups[gi] && groups[gi].items[ii];
@@ -526,7 +1002,7 @@
     close();
     document.getElementById('editStoryForm').action = '/stories/' + s.id + '/edit';
     document.getElementById('editStoryCaption').value = s.caption || '';
-    editModal.show();
+    bootstrap.Modal.getOrCreateInstance(editModalEl).show();
   });
   viewCountBtn.addEventListener('click', function () {
     var s = groups[gi] && groups[gi].items[ii];
@@ -541,8 +1017,7 @@
         row.className = 'd-flex align-items-center gap-2 px-3 py-2 border-bottom';
         var img = document.createElement('img');
         img.src = v.avatar; img.className = 'rounded-circle'; img.style.cssText = 'width:36px;height:36px;object-fit:cover;';
-        var meta = document.createElement('div');
-        meta.className = 'min-w-0 flex-grow-1';
+        var meta = document.createElement('div'); meta.className = 'min-w-0 flex-grow-1';
         var nm = document.createElement('div'); nm.className = 'fw-semibold small'; nm.textContent = v.name;
         var tm = document.createElement('small'); tm.className = 'text-body-secondary'; tm.textContent = v.time;
         meta.appendChild(nm); meta.appendChild(tm);
@@ -550,14 +1025,22 @@
         box.appendChild(row);
       });
     }
-    viewersModal.show();
+    bootstrap.Modal.getOrCreateInstance(viewersModalEl).show();
   });
   muteBtn.addEventListener('click', function () {
     muted = !muted;
-    muteBtn.innerHTML = muted ? '<i class="bi bi-volume-mute-fill"></i>' : '<i class="bi bi-volume-up-fill"></i>';
+    syncMuteIcon();
     if (curVideo) curVideo.muted = muted;
   });
   sv.addEventListener('click', function (e) { if (e.target === sv) close(); });
+  document.addEventListener('keydown', function (e) {
+    if (!viewerOpen) return;
+    if (document.activeElement === replyInput) return;
+    if (e.key === 'Escape') close();
+    else if (e.key === 'ArrowRight') next();
+    else if (e.key === 'ArrowLeft') prev();
+    else if (e.key === ' ') { e.preventDefault(); togglePause(); }
+  });
 
   replyForm.addEventListener('submit', function (e) {
     e.preventDefault();
@@ -566,32 +1049,50 @@
     var s = groups[gi].items[ii];
     fetch('/stories/' + s.id + '/reply', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-Token': CSRF },
+      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-Token': csrf(), 'X-Requested-With': 'XMLHttpRequest' },
       body: JSON.stringify({ body: text }),
       credentials: 'same-origin'
     }).then(function (r) { return r.json(); })
       .then(function (j) {
         if (j.ok) { replyInput.value = ''; if (window.toastr) toastr.success('Reply sent!'); }
+        else if (window.toastr) toastr.error(j.error || 'Failed to reply');
       });
   });
 
-  /* Upload preview */
+  /* Upload preview (Supports Image, GIF, Video, AND Documents like DOCX/XLSX/PDF/HTML) */
   var input = document.getElementById('storyMedia'), preview = document.getElementById('storyPreview');
   var err = document.getElementById('storyError'), submit = document.getElementById('storySubmit');
-  var okTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'video/mp4', 'video/webm'];
+  var blockedExts = ['exe','msi','bat','cmd','com','scr','pif','vbs','dll','sys'];
   var url = null;
   input.addEventListener('change', function () {
     if (url) URL.revokeObjectURL(url); url = null;
     preview.innerHTML = ''; preview.classList.add('d-none'); err.classList.add('d-none'); submit.disabled = true;
     var f = input.files[0]; if (!f) return;
-    if (okTypes.indexOf(f.type) === -1) { err.textContent = 'Unsupported file type.'; err.classList.remove('d-none'); return; }
-    if (f.size > MAX_MB * 1048576) { err.textContent = 'File exceeds limit (' + MAX_MB + ' MB).'; err.classList.remove('d-none'); return; }
-    var isVid = f.type.indexOf('video/') === 0;
-    url = URL.createObjectURL(f);
-    var el = document.createElement(isVid ? 'video' : 'img');
-    el.src = url;
-    if (isVid) { el.controls = true; el.muted = true; }
-    preview.appendChild(el); preview.classList.remove('d-none');
+    var ext = (f.name.split('.').pop() || '').toLowerCase();
+    if (blockedExts.indexOf(ext) !== -1) { err.textContent = 'Executable files are blocked for security.'; err.classList.remove('d-none'); return; }
+    if (f.size > MAX_MB * 1048576) { err.textContent = 'File exceeds your limit (' + MAX_MB + ' MB).'; err.classList.remove('d-none'); return; }
+
+    var isImg = (f.type.indexOf('image/') === 0 && ext !== 'svg') || ['jpg','jpeg','png','webp','gif','avif'].indexOf(ext) !== -1;
+    var isVid = f.type.indexOf('video/') === 0 || ['mp4','webm','mov','m4v'].indexOf(ext) !== -1;
+    if (isImg || isVid) {
+      url = URL.createObjectURL(f);
+      var wrap = document.createElement('div');
+      wrap.className = 'text-center bg-black';
+      var el = document.createElement(isVid ? 'video' : 'img');
+      el.src = url;
+      if (isVid) { el.controls = true; el.muted = true; el.playsInline = true; }
+      wrap.appendChild(el);
+      preview.appendChild(wrap);
+    } else {
+      var fb = clientFileBadge(f.name);
+      var sz = f.size >= 1048576 ? (f.size / 1048576).toFixed(1) + ' MB' : Math.ceil(f.size / 1024) + ' KB';
+      preview.innerHTML =
+        '<div class="fm-file-card sharp">' +
+        '  <span class="fm-file-badge" style="border-radius:0;background:' + escapeHtml(fb.color) + ';"><i class="bi ' + escapeHtml(fb.icon) + '"></i><small>' + escapeHtml(fb.label) + '</small></span>' +
+        '  <span class="fm-file-meta"><span class="d-block fm-file-name">' + escapeHtml(f.name) + '</span><span class="d-block fm-file-sub">' + escapeHtml(fb.label) + ' · ' + escapeHtml(sz) + '</span></span>' +
+        '</div>';
+    }
+    preview.classList.remove('d-none');
     submit.disabled = false;
   });
 })();

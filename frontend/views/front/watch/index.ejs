@@ -1,176 +1,380 @@
 <%- include('../../partials/front-top', { sidebarPartial: '../front/home/sidebar', headerTitle: __('Watch & Cinema'), searchPlaceholder: __('Search videos...') }) %>
 
 <style>
-  .wt-page { max-width:960px; margin:0 auto; padding:1rem 1rem 3rem; }
-  .wt-cats { display:flex; align-items:center; gap:.45rem; overflow-x:auto; padding-bottom:.5rem; scrollbar-width:none; }
-  .wt-cats::-webkit-scrollbar { display:none; }
-  .wt-cat { flex:none; padding:.42rem .9rem; border-radius:999px; font-size:.82rem; font-weight:700; text-decoration:none; border:1px solid var(--bs-border-color); color:var(--bs-body-color); background:var(--bs-body-bg); }
-  .wt-cat.active { background:var(--bs-primary); color:#fff; border-color:var(--bs-primary); }
+  .yt-page { max-width:1360px; margin:0 auto; padding:1rem 1.25rem 3.5rem; }
+  @media (max-width:575.98px) { .yt-page { padding:.65rem 0 3rem; } }
 
-  .wt-party { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.75rem; padding:.75rem 1rem; border-radius:16px; border:1px solid var(--bs-border-color); background:var(--bs-body-bg); margin-bottom:1.25rem; }
-  .wt-grid { display:grid; gap:1.25rem; grid-template-columns:repeat(auto-fill, minmax(320px, 1fr)); }
-  .wt-card { border-radius:20px; border:1px solid var(--bs-border-color); background:var(--bs-body-bg); overflow:hidden; display:flex; flex-direction:column; box-shadow:0 6px 20px rgba(0,0,0,.05); }
-  .wt-stage { position:relative; aspect-ratio:16 / 10; background:#090d16; overflow:hidden; }
-  .wt-stage video, .wt-stage canvas { width:100%; height:100%; object-fit:cover; display:block; }
-  .wt-canvas-ctrl { position:absolute; inset:0; display:flex; flex-direction:column; justify-content:space-between; padding:.75rem; background:linear-gradient(to top, rgba(0,0,0,.7), transparent 45%); pointer-events:none; }
-  .wt-canvas-ctrl button, .wt-canvas-ctrl input { pointer-events:auto; }
-  .wt-play-big { width:56px; height:56px; border:0; border-radius:50%; background:rgba(255,255,255,.22); backdrop-filter:blur(8px); color:#fff; font-size:1.5rem; margin:auto; display:grid; place-items:center; transition:transform .15s; }
-  .wt-play-big:hover { transform:scale(1.08); background:rgba(37,99,235,.85); }
-  .wt-badge-cat { position:absolute; top:.65rem; left:.65rem; font-size:.7rem; font-weight:700; padding:.2rem .55rem; border-radius:999px; background:rgba(15,23,42,.72); color:#fff; backdrop-filter:blur(4px); }
+  /* Sticky YouTube Toolbar */
+  .yt-toolbar {
+    position:sticky; top:0; z-index:10;
+    background:color-mix(in srgb, var(--fm-canvas) 94%, transparent);
+    backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px);
+    padding:.35rem 0 .85rem; margin-bottom:.65rem;
+    border-bottom:1px solid var(--fm-border);
+  }
+  @media (max-width:575.98px) { .yt-toolbar { padding:.35rem .75rem .75rem; } }
+
+  .yt-cats { display:flex; align-items:center; gap:.45rem; overflow-x:auto; scrollbar-width:none; }
+  .yt-cats::-webkit-scrollbar { display:none; }
+  .yt-cat {
+    flex:none; padding:.38rem .82rem; border-radius:0; font-size:.82rem; font-weight:600;
+    text-decoration:none; border:1px solid var(--fm-border);
+    color:var(--fm-text); background:var(--fm-surface);
+    transition:background-color .12s, color .12s, border-color .12s;
+  }
+  .yt-cat:hover { background:var(--fm-surface-subtle); color:var(--fm-text); }
+  .yt-cat.active { background:var(--fm-text); color:var(--fm-surface); border-color:var(--fm-text); }
+
+  .yt-controls { display:flex; flex-wrap:wrap; align-items:center; gap:.5rem; margin-top:.65rem; }
+  .yt-search-wrap { position:relative; flex:1 1 220px; max-width:360px; }
+  .yt-search-wrap i { position:absolute; left:.75rem; top:50%; translate:0 -50%; color:var(--fm-muted); font-size:.85rem; pointer-events:none; }
+  .yt-search-wrap input { padding-left:2.1rem; border-radius:0; background:var(--fm-surface); border-color:var(--fm-border); font-size:.84rem; }
+  .yt-sync-box { display:flex; align-items:center; gap:.45rem; font-size:.78rem; color:var(--fm-muted); }
+  .yt-sync-box select { border-radius:0; font-size:.8rem; background-color:var(--fm-surface); border-color:var(--fm-border); }
+
+  /* YouTube 3-Column Sharp 16:9 Grid */
+  .yt-grid {
+    display:grid; gap:1.65rem 1.15rem;
+    grid-template-columns:repeat(3, minmax(0, 1fr));
+  }
+  @media (max-width:1180px) { .yt-grid { grid-template-columns:repeat(2, minmax(0, 1fr)); } }
+  @media (max-width:640px) { .yt-grid { grid-template-columns:1fr; gap:1.35rem; } }
+
+  .yt-card { cursor:pointer; display:flex; flex-direction:column; transition:transform .14s; }
+  .yt-thumb {
+    position:relative; aspect-ratio:16 / 9; width:100%; background:#06090f;
+    overflow:hidden; border-radius:0; border:1px solid var(--fm-border);
+  }
+  @media (max-width:575.98px) { .yt-thumb { border-left:0; border-right:0; } }
+  .yt-thumb video, .yt-thumb canvas, .yt-thumb img {
+    width:100%; height:100%; object-fit:cover; display:block; border-radius:0;
+  }
+  .yt-dur {
+    position:absolute; right:.45rem; bottom:.45rem; padding:.14rem .42rem;
+    background:rgba(0,0,0,.84); color:#fff; font-size:.71rem; font-weight:700;
+    font-variant-numeric:tabular-nums; letter-spacing:.02em; border-radius:0;
+  }
+  .yt-muted-tag {
+    position:absolute; top:.45rem; right:.45rem; width:28px; height:28px;
+    background:rgba(0,0,0,.68); color:#fff; display:grid; place-items:center;
+    font-size:.8rem; border-radius:0;
+  }
+  .yt-hover-play {
+    position:absolute; inset:0; background:rgba(0,0,0,.18);
+    display:grid; place-items:center; opacity:0; transition:opacity .16s;
+  }
+  .yt-card:hover .yt-hover-play { opacity:1; }
+  .yt-hover-play span {
+    padding:.35rem .72rem; background:rgba(0,0,0,.78); color:#fff;
+    font-size:.74rem; font-weight:700; letter-spacing:.02em;
+    display:inline-flex; align-items:center; gap:.35rem;
+  }
+
+  .yt-doc-thumb {
+    width:100%; height:100%; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    gap:.45rem; padding:1rem; text-align:center; color:#fff;
+  }
+  .yt-doc-thumb i { font-size:2.7rem; line-height:1; }
+  .yt-doc-thumb small { font-family:"JetBrains Mono", monospace; font-size:.7rem; font-weight:700; letter-spacing:.08em; }
+
+  .yt-meta { display:flex; align-items:flex-start; gap:.72rem; padding:.72rem .1rem 0; }
+  @media (max-width:575.98px) { .yt-meta { padding:.68rem .85rem 0; } }
+  .yt-av { width:36px; height:36px; border-radius:50%; object-fit:cover; flex:none; margin-top:2px; }
+  .yt-title {
+    font-weight:700; font-size:.94rem; line-height:1.32; color:var(--fm-text);
+    display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;
+    margin-bottom:.2rem; letter-spacing:-0.01em;
+  }
+  .yt-sub { font-size:.79rem; color:var(--fm-muted); line-height:1.35; font-variant-numeric:tabular-nums; }
+  .yt-att-note { font-size:.73rem; color:var(--fm-accent); font-weight:600; margin-top:.2rem; }
+
+  /* Full-Screen YouTube Watch / Theater Overlay (Plays WITH SOUND) */
+  .yt-overlay {
+    position:fixed; inset:0; z-index:2060; display:none; flex-direction:column;
+    background:var(--fm-canvas); color:var(--fm-text); overflow:hidden;
+  }
+  .yt-overlay.show { display:flex; }
+  .yt-ov-bar {
+    height:54px; flex:none; display:flex; align-items:center; justify-content:space-between; gap:.75rem;
+    padding:env(safe-area-inset-top) 1rem 0;
+    background:var(--fm-surface); border-bottom:1px solid var(--fm-border);
+  }
+  .yt-ov-scroll { flex:1 1 auto; overflow-y:auto; padding:1rem 1.25rem 3rem; }
+  @media (max-width:640px) { .yt-ov-scroll { padding:0 0 2.5rem; } }
+
+  .yt-watch-grid {
+    max-width:1380px; margin:0 auto;
+    display:grid; grid-template-columns:minmax(0, 1fr) 360px; gap:1.5rem; align-items:start;
+  }
+  @media (max-width:1080px) { .yt-watch-grid { grid-template-columns:1fr; } }
+
+  .yt-player-wrap {
+    position:relative; width:100%; aspect-ratio:16 / 9; background:#000;
+    border-radius:0; overflow:hidden;
+  }
+  .yt-player-wrap video, .yt-player-wrap canvas, .yt-player-wrap img {
+    width:100%; height:100%; object-fit:contain; display:block; border-radius:0;
+  }
+  .yt-canvas-bar {
+    position:absolute; inset:auto 0 0 0; padding:2rem .9rem .7rem;
+    background:linear-gradient(to top, rgba(0,0,0,.88), transparent);
+    display:flex; flex-direction:column; gap:.45rem; color:#fff;
+  }
+  .yt-canvas-btns { display:flex; align-items:center; justify-content:space-between; gap:.5rem; }
+  .yt-c-btn {
+    border:0; background:rgba(255,255,255,.15); color:#fff; width:36px; height:36px;
+    display:inline-grid; place-items:center; border-radius:0; cursor:pointer;
+  }
+  .yt-c-btn:hover { background:rgba(255,255,255,.28); }
+
+  .yt-watch-info { padding:.95rem 0 0; }
+  @media (max-width:640px) { .yt-watch-info { padding:.85rem .9rem 0; } }
+  .yt-watch-title { font-size:1.25rem; font-weight:800; letter-spacing:-0.02em; line-height:1.28; margin-bottom:.65rem; }
+  .yt-desc-box {
+    background:var(--fm-surface); border:1px solid var(--fm-border); border-radius:0;
+    padding:.85rem 1rem; margin-top:.9rem; font-size:.87rem; line-height:1.5;
+  }
+
+  /* Up Next Rail */
+  .yt-upnext-title { font-size:.82rem; font-weight:800; text-transform:uppercase; letter-spacing:.05em; color:var(--fm-muted); margin-bottom:.75rem; }
+  @media (max-width:640px) { .yt-upnext { padding:0 .9rem; } }
+  .yt-next-item {
+    display:grid; grid-template-columns:156px minmax(0, 1fr); gap:.65rem;
+    cursor:pointer; margin-bottom:.7rem; padding:4px; border:1px solid transparent;
+    transition:background-color .12s, border-color .12s;
+  }
+  .yt-next-item:hover { background:var(--fm-surface); border-color:var(--fm-border); }
+  .yt-next-item.playing { background:var(--fm-accent-soft); border-color:var(--fm-accent); }
+  .yt-next-thumb { position:relative; aspect-ratio:16 / 9; background:#090d16; overflow:hidden; border-radius:0; }
+  .yt-next-thumb img, .yt-next-thumb video, .yt-next-thumb canvas { width:100%; height:100%; object-fit:cover; display:block; }
+  .yt-next-t {
+    font-size:.83rem; font-weight:700; line-height:1.28;
+    display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;
+  }
+  .yt-next-m { font-size:.73rem; color:var(--fm-muted); margin-top:2px; font-variant-numeric:tabular-nums; }
 </style>
 
-<div class="wt-page">
-  <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
-    <div class="wt-cats">
-      <% for (const c of ['All', 'Film', 'Reels', 'Family', 'Music', 'Travel']) { %>
-        <a href="/watch?cat=<%= encodeURIComponent(c) %>" class="wt-cat <%= activeCategory === c ? 'active' : '' %>"><%= c %></a>
-      <% } %>
+<div class="yt-page">
+  <div class="yt-toolbar">
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+      <div class="yt-cats">
+        <% for (const c of ['All', 'Film', 'Reels', 'Family', 'Music', 'Travel', 'Documents']) { %>
+          <a href="/watch?cat=<%= encodeURIComponent(c) %>" class="yt-cat <%= activeCategory === c ? 'active' : '' %>"><%= c %></a>
+        <% } %>
+      </div>
+      <button type="button" class="btn btn-primary btn-sm rounded-0 px-3 fw-bold" data-bs-toggle="modal" data-bs-target="#uploadVideoModal">
+        <i class="bi bi-cloud-upload me-1"></i><%= __('Upload') %>
+      </button>
     </div>
-    <button type="button" class="btn btn-primary btn-sm rounded-pill px-3 fw-bold" data-bs-toggle="modal" data-bs-target="#uploadVideoModal">
-      <i class="bi bi-cloud-upload me-1"></i><%= __('Upload Film / Video') %>
-    </button>
-  </div>
 
-  <!-- Watch Together Room Selector -->
-  <div class="wt-party">
-    <div class="d-flex align-items-center gap-2">
-      <span class="rounded-circle bg-primary-subtle text-primary d-grid" style="width:36px;height:36px;place-items:center;"><i class="bi bi-broadcast"></i></span>
-      <div>
-        <div class="fw-bold small"><%= __('Watch Together Sync') %></div>
-        <div class="text-body-secondary" style="font-size:.76rem;" id="watchSyncStatus">Select a chat or group to sync playback live</div>
+    <div class="yt-controls">
+      <div class="yt-search-wrap">
+        <i class="bi bi-search"></i>
+        <input type="search" id="ytSearch" class="form-control form-control-sm" placeholder="<%= __('Filter films, reels, documents...') %>" autocomplete="off">
+      </div>
+      <div class="yt-sync-box ms-auto">
+        <i class="bi bi-broadcast text-primary"></i>
+        <select id="watchPartyConv" class="form-select form-select-sm w-auto">
+          <option value=""><%= __('Solo Watch') %></option>
+          <% for (const conv of conversations) { %>
+            <option value="<%= conv.id %>"><%= conv.isGroup ? 'Group: ' : '' %><%= conv.title %></option>
+          <% } %>
+        </select>
+        <span id="watchSyncStatus" class="d-none d-lg-inline"><%= __('Sync off') %></span>
       </div>
     </div>
-    <select id="watchPartyConv" class="form-select form-select-sm w-auto" style="min-width:200px;">
-      <option value="">Solo Mode (No Sync)</option>
-      <% for (const conv of conversations) { %>
-        <option value="<%= conv.id %>"><%= conv.isGroup ? '👥 ' : '💬 ' %><%= conv.title %></option>
-      <% } %>
-    </select>
   </div>
 
   <% if (videos.length === 0) { %>
-    <div class="text-center py-5 border border-dashed rounded-4 text-body-secondary">
-      <i class="bi bi-film fs-1 d-block mb-2 opacity-50"></i>
-      <h5 class="fw-bold text-body">No videos in <%= activeCategory %> yet</h5>
-      <p class="small mb-0">Upload a film or short reel to watch with friends.</p>
+    <div class="text-center py-5 border bg-body text-body-secondary">
+      <i class="bi bi-play-btn fs-1 d-block mb-2 opacity-50"></i>
+      <h5 class="fw-bold text-body mb-1"><%= __('Nothing in') %> <%= activeCategory %> <%= __('yet') %></h5>
+      <p class="small mb-3"><%= __('Upload a film, video clip, photo, or document (PDF, DOCX, XLSX, HTML).') %></p>
+      <button type="button" class="btn btn-primary rounded-0 px-4 fw-bold" data-bs-toggle="modal" data-bs-target="#uploadVideoModal">
+        <i class="bi bi-cloud-upload me-1"></i><%= __('Upload Now') %>
+      </button>
     </div>
   <% } else { %>
-    <div class="wt-grid">
-      <% for (const v of videos) { %>
-        <article class="wt-card" data-watch-card="<%= v.id %>">
-          <div class="wt-stage">
-            <span class="wt-badge-cat"><%= v.category %></span>
-            <% if (v.mediaUrl) { %>
-              <video src="<%= v.mediaUrl %>" controls playsinline preload="metadata" data-video-id="<%= v.id %>"></video>
-            <% } else { %>
-              <canvas width="640" height="400" data-canvas-cinema="<%= v.id %>" data-theme="<%= v.posterTheme || 'aurora' %>" data-duration="<%= v.durationSec || 45 %>"></canvas>
-              <div class="wt-canvas-ctrl">
-                <span></span>
-                <button type="button" class="wt-play-big" data-cinema-toggle="<%= v.id %>"><i class="bi bi-play-fill"></i></button>
-                <div class="d-flex align-items-center gap-2">
-                  <input type="range" class="form-range m-0 flex-grow-1" min="0" max="<%= v.durationSec || 45 %>" value="0" data-cinema-seek="<%= v.id %>">
-                  <small class="text-white tabular-nums" data-cinema-time="<%= v.id %>">0:00</small>
-                </div>
+    <div class="yt-grid" id="ytGrid">
+      <% videos.forEach((v, idx) => {
+           const durSec = Number(v.durationSec || 0);
+           const durStr = durSec > 0 ? (Math.floor(durSec / 60) + ':' + String(durSec % 60).padStart(2, '0')) : (v.isDocPost ? (v.fileBadge?.label || 'DOC') : 'PHOTO');
+      %>
+        <article class="yt-card" data-yt-open="<%= v.id %>" data-yt-search="<%= (v.title + ' ' + v.authorName + ' ' + v.category + ' ' + (v.description || '') + ' ' + (v.fileName || '')).toLowerCase() %>">
+          <div class="yt-thumb">
+            <% if (v.isDocPost) {
+                 const fb = v.fileBadge || { label: 'FILE', icon: 'bi-file-earmark-fill', color: '#334155' };
+            %>
+              <div class="yt-doc-thumb" style="background:linear-gradient(135deg, <%= fb.color %>, #0f172a);">
+                <i class="bi <%= fb.icon %>"></i>
+                <small><%= fb.label %><%= v.fileSizeFormatted ? ' · ' + v.fileSizeFormatted : '' %></small>
               </div>
+            <% } else if (v.isImagePost && v.mediaUrl) { %>
+              <img src="<%= v.mediaUrl %>" alt="<%= v.title %>" loading="lazy">
+            <% } else if (v.mediaUrl) { %>
+              <video src="<%= v.mediaUrl %>" muted loop playsinline preload="metadata" data-yt-preview-vid="<%= v.id %>"></video>
+              <span class="yt-muted-tag" title="Muted preview — click for fullscreen with sound"><i class="bi bi-volume-mute-fill"></i></span>
+            <% } else { %>
+              <canvas width="640" height="360" data-yt-preview-canvas="<%= v.id %>" data-theme="<%= v.posterTheme || 'aurora' %>" data-title="<%= v.title %>"></canvas>
+              <span class="yt-muted-tag" title="Muted preview — click for fullscreen with sound"><i class="bi bi-volume-mute-fill"></i></span>
             <% } %>
+            <span class="yt-dur"><%= durStr %></span>
+            <div class="yt-hover-play">
+              <span>
+                <i class="bi <%= v.isDocPost ? 'bi-file-earmark-arrow-down' : 'bi-volume-up-fill' %>"></i>
+                <%= v.isDocPost ? __('Open Document') : __('Watch with sound') %>
+              </span>
+            </div>
           </div>
 
-          <div class="p-3 d-flex flex-column flex-grow-1">
-            <div class="d-flex align-items-center gap-2 mb-2">
-              <img src="<%= v.authorAvatar %>" class="rounded-circle object-fit-cover" style="width:36px;height:36px;cursor:pointer;" alt="" onclick="window.openUserSocialCard(<%= v.userId %>)">
-              <div class="min-w-0 flex-grow-1">
-                <h6 class="fw-bold mb-0 text-truncate"><%= v.title %></h6>
-                <small class="text-body-secondary">
-                  <%= v.authorName %>
-                  <% if (v.authorVerified) { %><i class="bi bi-patch-check-fill text-primary ms-1"></i><% } %>
-                  · <%= v.time %>
-                </small>
+          <div class="yt-meta">
+            <img src="<%= v.authorAvatar %>" class="yt-av" alt="<%= v.authorName %>" onclick="event.stopPropagation(); window.openUserSocialCard && window.openUserSocialCard(<%= v.userId %>)">
+            <div class="min-w-0 flex-grow-1">
+              <div class="yt-title"><%= v.title %></div>
+              <div class="yt-sub text-truncate">
+                <%= v.authorName %>
+                <% if (v.authorVerified) { %><i class="bi bi-patch-check-fill fm-verified ms-1"></i><% } %>
               </div>
-              <% if (v.userId === user.id || user.role === 'admin') { %>
-                <form action="/watch/<%= v.id %>/delete" method="POST" data-confirm="Remove this video?">
-                  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-                  <button type="submit" class="btn btn-sm btn-outline-danger rounded-circle"><i class="bi bi-trash"></i></button>
-                </form>
+              <div class="yt-sub">
+                <span data-grid-views="<%= v.id %>"><%= v.viewsCount %></span> <%= __('views') %> · <%= v.time %> · <%= v.category %>
+              </div>
+              <% if (v.attachmentName) { %>
+                <div class="yt-att-note text-truncate">
+                  <i class="bi bi-paperclip me-1"></i><%= v.attachmentName %>
+                </div>
               <% } %>
-            </div>
-
-            <% if (v.description) { %>
-              <p class="small text-body-secondary mb-3"><%= v.description %></p>
-            <% } %>
-
-            <div class="d-flex align-items-center justify-content-between pt-2 border-top mt-auto">
-              <div class="d-flex align-items-center gap-2">
-                <button type="button" class="btn btn-sm <%= v.likedByMe ? 'btn-danger' : 'btn-outline-secondary' %> rounded-pill px-3" data-watch-like="<%= v.id %>">
-                  <i class="bi <%= v.likedByMe ? 'bi-heart-fill' : 'bi-heart' %> me-1"></i>
-                  <span class="tabular-nums" data-watch-likes="<%= v.id %>"><%= v.likeCount %></span>
-                </button>
-                <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3" data-bs-toggle="collapse" data-bs-target="#wc-<%= v.id %>">
-                  <i class="bi bi-chat-dots me-1"></i>
-                  <span class="tabular-nums" data-watch-ccount="<%= v.id %>"><%= v.comments.length %></span>
-                </button>
-              </div>
-              <small class="text-body-secondary tabular-nums"><i class="bi bi-eye me-1"></i><span data-watch-views="<%= v.id %>"><%= v.viewsCount %></span></small>
-            </div>
-
-            <div class="collapse mt-3" id="wc-<%= v.id %>">
-              <div class="d-flex flex-column gap-2 mb-2" style="max-height:160px;overflow-y:auto;" data-watch-comments="<%= v.id %>">
-                <% for (const c of v.comments) { %>
-                  <div class="d-flex align-items-start gap-2 small">
-                    <img src="<%= c.authorAvatar %>" class="rounded-circle object-fit-cover" width="24" height="24" alt="">
-                    <div class="min-w-0">
-                      <strong><%= c.authorName %></strong> <span class="text-body-secondary"><%= c.body %></span>
-                    </div>
-                  </div>
-                <% } %>
-              </div>
-              <form class="d-flex gap-2" data-watch-comment-form="<%= v.id %>">
-                <input type="text" class="form-control form-control-sm rounded-pill" placeholder="Write a comment..." maxlength="500" required>
-                <button type="submit" class="btn btn-primary btn-sm rounded-pill px-3"><i class="bi bi-send-fill"></i></button>
-              </form>
             </div>
           </div>
         </article>
-      <% } %>
+      <% }) %>
     </div>
+    <div id="ytNoResults" class="text-center py-5 text-body-secondary small d-none"><%= __('No matching items found.') %></div>
   <% } %>
 </div>
 
-<!-- Upload Video Modal -->
+<!-- Full-Screen YouTube Watch / Theater Overlay -->
+<div class="yt-overlay" id="ytOverlay" role="dialog" aria-modal="true">
+  <div class="yt-ov-bar">
+    <div class="d-flex align-items-center gap-2 min-w-0">
+      <button type="button" class="icon-btn" id="ytClose" aria-label="Back to grid">
+        <i class="bi bi-arrow-left fs-5"></i>
+      </button>
+      <span class="fw-bold text-truncate small" id="ytBarTitle"></span>
+    </div>
+    <div class="d-flex align-items-center gap-2 flex-shrink-0">
+      <button type="button" class="btn btn-outline-secondary btn-sm rounded-0 d-none d-sm-inline-flex align-items-center gap-1" id="ytNativeFs">
+        <i class="bi bi-arrows-fullscreen"></i><span><%= __('Fullscreen') %></span>
+      </button>
+      <form method="POST" id="ytDeleteForm" class="m-0 d-none" data-confirm="Remove this item?">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <button type="submit" class="btn btn-outline-danger btn-sm rounded-0"><i class="bi bi-trash"></i></button>
+      </form>
+      <button type="button" class="icon-btn" id="ytCloseX" aria-label="Close"><i class="bi bi-x-lg"></i></button>
+    </div>
+  </div>
+
+  <div class="yt-ov-scroll" id="ytOvScroll">
+    <div class="yt-watch-grid">
+      <!-- Primary Video + Meta + Comments -->
+      <div class="min-w-0">
+        <div class="yt-player-wrap" id="ytPlayerWrap"></div>
+
+        <div class="yt-watch-info">
+          <h1 class="yt-watch-title" id="ytWatchTitle"></h1>
+
+          <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+            <div class="d-flex align-items-center gap-2 min-w-0" style="cursor:pointer;" id="ytAuthorBtn">
+              <img id="ytAuthorAv" src="" class="rounded-circle object-fit-cover" style="width:42px;height:42px;" alt="">
+              <div class="min-w-0">
+                <div class="fw-bold small text-truncate" id="ytAuthorName"></div>
+                <div class="text-body-secondary tabular-nums" style="font-size:.76rem;" id="ytAuthorMeta"></div>
+              </div>
+            </div>
+
+            <div class="d-flex flex-wrap align-items-center gap-2">
+              <button type="button" class="btn btn-sm btn-outline-secondary rounded-0 px-3 fw-semibold" id="ytLikeBtn">
+                <i class="bi bi-heart me-1" id="ytLikeIcon"></i>
+                <span class="tabular-nums" id="ytLikeCount">0</span>
+              </button>
+              <a href="#" download id="ytDownloadBtn" class="btn btn-sm btn-outline-secondary rounded-0 px-3 fw-semibold d-none">
+                <i class="bi bi-download me-1"></i><%= __('Download') %>
+              </a>
+            </div>
+          </div>
+
+          <div id="ytAttachmentBox" class="mt-3 d-none"></div>
+
+          <div class="yt-desc-box">
+            <div class="fw-bold small tabular-nums mb-1" id="ytStatsLine"></div>
+            <div class="text-body-secondary" id="ytDescText" style="white-space:pre-wrap;"></div>
+          </div>
+
+          <!-- Comments -->
+          <div class="mt-4">
+            <h6 class="fw-bold mb-3 tabular-nums"><span id="ytCommentCount">0</span> <%= __('Comments') %></h6>
+            <form id="ytCommentForm" class="d-flex gap-2 mb-3">
+              <img src="<%= helpers.getUserAvatarUrl(user.id, user) %>" class="rounded-circle object-fit-cover flex-shrink-0" style="width:36px;height:36px;" alt="">
+              <input type="text" id="ytCommentInput" class="form-control form-control-sm rounded-0" placeholder="<%= __('Add a comment...') %>" maxlength="500" required autocomplete="off">
+              <button type="submit" class="btn btn-primary btn-sm rounded-0 px-3 fw-semibold"><%= __('Comment') %></button>
+            </form>
+            <div id="ytCommentsList" class="d-flex flex-column gap-3"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Rail: Up Next Playlist -->
+      <aside class="yt-upnext">
+        <div class="yt-upnext-title"><%= __('Up Next') %></div>
+        <div id="ytUpNextList"></div>
+      </aside>
+    </div>
+  </div>
+</div>
+
+<!-- Upload Video / Document Modal -->
 <div class="modal fade" id="uploadVideoModal" tabindex="-1" aria-hidden="true">
   <div class="modal-dialog modal-dialog-centered">
-    <div class="modal-content border-0 shadow">
+    <div class="modal-content shadow-lg rounded-0">
       <div class="modal-header">
-        <h5 class="modal-title fw-bold"><i class="bi bi-film text-primary me-2"></i><%= __('Upload Film / Video') %></h5>
+        <h5 class="modal-title fw-bold"><i class="bi bi-play-btn text-primary me-2"></i><%= __('Publish to Watch & Cinema') %></h5>
         <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
       </div>
       <form action="/watch?_csrf=<%= encodeURIComponent(csrfToken) %>" method="POST" enctype="multipart/form-data">
         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
         <div class="modal-body">
           <div class="mb-3">
-            <label class="form-label small fw-semibold">Title</label>
-            <input type="text" name="title" class="form-control" maxlength="120" required placeholder="Sunset Cinema">
+            <label class="form-label small fw-semibold"><%= __('Title') %></label>
+            <input type="text" name="title" id="upTitle" class="form-control rounded-0" maxlength="120" required placeholder="Family Trip Film or Project Guide">
           </div>
           <div class="mb-3">
-            <label class="form-label small fw-semibold">Category</label>
-            <select name="category" class="form-select">
+            <label class="form-label small fw-semibold"><%= __('Category') %></label>
+            <select name="category" id="upCat" class="form-select rounded-0">
               <option value="Film">Film</option>
               <option value="Reels">Reels</option>
               <option value="Family">Family</option>
               <option value="Music">Music</option>
               <option value="Travel">Travel</option>
+              <option value="Documents">Documents</option>
             </select>
           </div>
           <div class="mb-3">
-            <label class="form-label small fw-semibold">Video File (MP4, WebM, MOV · Max <%= maxUploadMb %> MB)</label>
-            <input type="file" name="video" class="form-control" accept="video/mp4,video/webm,video/quicktime" required>
+            <label class="form-label small fw-semibold"><%= __('Video, Photo, or Document') %> (Max <%= maxUploadMb %> MB)</label>
+            <input type="file" name="video" id="upMainFile" class="form-control rounded-0" required>
+            <small class="text-body-secondary">MP4, WebM, MOV, JPG, PNG, PDF, DOCX, XLSX, PPTX, HTML, TXT, ZIP</small>
+          </div>
+          <div class="mb-3">
+            <label class="form-label small fw-semibold"><%= __('Companion Attachment (Optional)') %></label>
+            <input type="file" name="attachment" class="form-control rounded-0">
+            <small class="text-body-secondary"><%= __('Attach notes, slides, Excel sheet, PDF, or HTML file alongside your video.') %></small>
           </div>
           <div>
-            <label class="form-label small fw-semibold">Description</label>
-            <textarea name="description" class="form-control" rows="2" maxlength="400"></textarea>
+            <label class="form-label small fw-semibold"><%= __('Description') %></label>
+            <textarea name="description" class="form-control rounded-0" rows="2" maxlength="600" placeholder="<%= __('Tell viewers about this video or document...') %>"></textarea>
           </div>
         </div>
         <div class="modal-footer">
-          <button type="submit" class="btn btn-primary rounded-pill px-4 fw-bold"><%= __('Publish Video') %></button>
+          <button type="button" class="btn btn-light rounded-0" data-bs-dismiss="modal"><%= __('Cancel') %></button>
+          <button type="submit" class="btn btn-primary rounded-0 px-4 fw-bold"><%= __('Publish') %></button>
         </div>
       </form>
     </div>
@@ -179,177 +383,540 @@
 
 <script>
 (function () {
-  var CSRF = window.__CSRF_TOKEN__;
+  var VIDEOS = <%- JSON.stringify(videos) %>;
+  var ME_ID = <%= user.id %>;
+  var IS_ADMIN = <%= user.role === 'admin' ? 'true' : 'false' %>;
+
+  function csrf() {
+    return (typeof window.getCsrfToken === 'function') ? window.getCsrfToken() : (window.__CSRF_TOKEN__ || '');
+  }
+  function escapeHtml(s) {
+    return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+  function fmtTime(sec) {
+    var s = Math.max(0, Math.floor(sec || 0));
+    return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+  }
+
+  /* Cinematic Canvas Renderer (used for muted grid preview AND fullscreen cinema mode) */
+  function drawCinemaFrame(ctx, w, h, theme, t, title, showTitle) {
+    var grad = ctx.createLinearGradient(0, 0, w, h);
+    if (theme === 'winter') {
+      grad.addColorStop(0, '#091126'); grad.addColorStop(0.55, '#1d4ed8'); grad.addColorStop(1, '#312e81');
+    } else if (theme === 'aurora') {
+      grad.addColorStop(0, '#04121b'); grad.addColorStop(0.45, '#0f766e'); grad.addColorStop(0.8, '#4338ca'); grad.addColorStop(1, '#1e1b4b');
+    } else if (theme === 'sunset') {
+      grad.addColorStop(0, '#1e1b4b'); grad.addColorStop(0.48, '#be185d'); grad.addColorStop(0.82, '#ea580c'); grad.addColorStop(1, '#fbbf24');
+    } else {
+      grad.addColorStop(0, '#0f172a'); grad.addColorStop(0.5, '#9a3412'); grad.addColorStop(1, '#f59e0b');
+    }
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, w, h);
+
+    // Soft wave ribbon
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(0, h);
+    for (var x = 0; x <= w; x += 18) {
+      var wy = h * 0.68 + Math.sin(x * 0.008 + t * 0.9) * (h * 0.08) + Math.cos(x * 0.015 - t * 0.6) * (h * 0.03);
+      ctx.lineTo(x, wy);
+    }
+    ctx.lineTo(w, h);
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(255,255,255,0.08)';
+    ctx.fill();
+    ctx.restore();
+
+    // Floating light bokeh particles
+    for (var i = 0; i < 20; i++) {
+      var px = ((i * 97 + t * (18 + (i % 5) * 9)) % (w + 80)) - 40;
+      var py = (Math.sin(t * 0.7 + i * 1.1) * 0.36 + 0.48) * h;
+      var r = (3 + (i % 6) * 3.5) * (w / 640);
+      ctx.beginPath();
+      ctx.arc(px, py, r, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(255,255,255,' + (0.07 + (i % 4) * 0.045) + ')';
+      ctx.fill();
+    }
+
+    if (showTitle) {
+      ctx.fillStyle = 'rgba(0,0,0,0.28)';
+      ctx.fillRect(0, 0, w, h * 0.24);
+      ctx.fillStyle = 'rgba(255,255,255,0.95)';
+      ctx.font = '700 ' + Math.round(20 * (w / 640)) + 'px "Plus Jakarta Sans", system-ui, sans-serif';
+      ctx.fillText(title || 'Cinema Preview', Math.round(22 * (w / 640)), Math.round(42 * (h / 360)));
+    }
+  }
+
+  /* Gentle Web Audio API ambient soundtrack for built-in Canvas demo films (plays WITH SOUND on fullscreen click) */
+  var synthCtx = null, synthGain = null, synthOscs = [];
+  function stopAmbientAudio() {
+    synthOscs.forEach(function (o) { try { o.stop(); o.disconnect(); } catch (e) {} });
+    synthOscs = [];
+    if (synthGain) { try { synthGain.disconnect(); } catch (e) {} synthGain = null; }
+  }
+  function startAmbientAudio(theme, muted) {
+    stopAmbientAudio();
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    try {
+      if (!synthCtx) synthCtx = new AC();
+      if (synthCtx.state === 'suspended') synthCtx.resume().catch(function () {});
+      var master = synthCtx.createGain();
+      master.gain.value = muted ? 0 : 0.055;
+      master.connect(synthCtx.destination);
+      synthGain = master;
+      var chords = {
+        winter: [220, 261.63, 329.63, 392],
+        aurora: [174.61, 220, 261.63, 329.63],
+        sunset: [196, 246.94, 293.66, 392],
+        sunrise: [164.81, 246.94, 329.63, 415.3]
+      };
+      var freqs = chords[theme] || chords.aurora;
+      freqs.forEach(function (f, i) {
+        var osc = synthCtx.createOscillator();
+        osc.type = i % 2 === 0 ? 'sine' : 'triangle';
+        osc.frequency.value = f;
+        var g = synthCtx.createGain();
+        g.gain.value = i === 0 ? 0.45 : 0.2;
+        osc.connect(g);
+        g.connect(master);
+        osc.start();
+        synthOscs.push(osc);
+      });
+    } catch (e) {}
+  }
+  function setAmbientVolume(muted) {
+    if (synthGain && synthCtx) {
+      synthGain.gain.setTargetAtTime(muted ? 0 : 0.055, synthCtx.currentTime, 0.08);
+    }
+  }
+
+  /* Muted Autoplay Grid Previews (both <video> and <canvas>) */
+  var overlayOpen = false;
+  var previewVideos = Array.from(document.querySelectorAll('video[data-yt-preview-vid]'));
+  if ('IntersectionObserver' in window && previewVideos.length > 0) {
+    var io = new IntersectionObserver(function (entries) {
+      if (overlayOpen) return;
+      entries.forEach(function (en) {
+        var v = en.target;
+        v.muted = true;
+        if (en.isIntersecting && en.intersectionRatio >= 0.35) v.play().catch(function () {});
+        else v.pause();
+      });
+    }, { threshold: [0, 0.35] });
+    previewVideos.forEach(function (v) { io.observe(v); });
+  }
+  document.querySelectorAll('.yt-card').forEach(function (card) {
+    var v = card.querySelector('video[data-yt-preview-vid]');
+    if (!v) return;
+    card.addEventListener('mouseenter', function () { if (!overlayOpen) { v.muted = true; v.play().catch(function () {}); } });
+  });
+
+  var previewCanvases = Array.from(document.querySelectorAll('canvas[data-yt-preview-canvas]'));
+  var previewT = 0, lastPrevTs = performance.now();
+  function animateGridCanvases(now) {
+    var dt = Math.min((now - lastPrevTs) / 1000, 0.08);
+    lastPrevTs = now;
+    if (!overlayOpen) {
+      previewT += dt;
+      previewCanvases.forEach(function (cv, i) {
+        var ctx = cv.getContext('2d');
+        drawCinemaFrame(ctx, cv.width, cv.height, cv.dataset.theme, previewT + i * 2.5, cv.dataset.title, true);
+      });
+    }
+    requestAnimationFrame(animateGridCanvases);
+  }
+  if (previewCanvases.length > 0) requestAnimationFrame(animateGridCanvases);
+
+  /* Inline search filter */
+  var ytSearch = document.getElementById('ytSearch');
+  var ytNoRes = document.getElementById('ytNoResults');
+  if (ytSearch) {
+    ytSearch.addEventListener('input', function () {
+      var q = ytSearch.value.trim().toLowerCase();
+      var shown = 0;
+      document.querySelectorAll('.yt-card').forEach(function (c) {
+        var hit = !q || (c.dataset.ytSearch || '').indexOf(q) !== -1;
+        c.classList.toggle('d-none', !hit);
+        if (hit) shown++;
+      });
+      if (ytNoRes) ytNoRes.classList.toggle('d-none', shown > 0);
+    });
+  }
+
+  /* Auto-select Documents category when uploading non-video/non-image file */
+  var upMain = document.getElementById('upMainFile');
+  var upCat = document.getElementById('upCat');
+  var upTitle = document.getElementById('upTitle');
+  if (upMain) {
+    upMain.addEventListener('change', function () {
+      var f = upMain.files[0];
+      if (!f) return;
+      if (upTitle && !upTitle.value.trim()) {
+        upTitle.value = f.name.replace(/\.[^.]+$/, '');
+      }
+      var ext = (f.name.split('.').pop() || '').toLowerCase();
+      var isMedia = (f.type || '').indexOf('video/') === 0 || (f.type || '').indexOf('image/') === 0 || ['mp4','webm','mov','m4v','jpg','jpeg','png','webp','gif'].indexOf(ext) !== -1;
+      if (!isMedia && upCat) upCat.value = 'Documents';
+    });
+  }
+
+  /* Watch Together Sync */
   var partySelect = document.getElementById('watchPartyConv');
   var statusEl = document.getElementById('watchSyncStatus');
+  if (partySelect) {
+    partySelect.addEventListener('change', function () {
+      statusEl.textContent = partySelect.value ? 'Live sync active' : 'Sync off';
+    });
+  }
+  function emitSync(vid, time, paused) {
+    var convId = Number(partySelect && partySelect.value || 0);
+    if (!convId || !window.fmRealtime) return;
+    window.fmRealtime.send('watch:sync', { conversationId: convId, videoId: vid, time: time, paused: paused });
+    statusEl.textContent = (paused ? 'Paused' : 'Playing') + ' · ' + fmtTime(time);
+  }
+
+  /* Full-Screen YouTube Watch Overlay */
+  var overlay = document.getElementById('ytOverlay');
+  var playerWrap = document.getElementById('ytPlayerWrap');
   var viewedSet = {};
-  var cinemaPlayers = {};
+  var activeVideo = null;
+  var activeHtmlVideo = null;
+  var activeCinema = null;
+  var cinemaRaf = null;
+
+  function teardownPlayer() {
+    if (cinemaRaf) { cancelAnimationFrame(cinemaRaf); cinemaRaf = null; }
+    if (activeHtmlVideo) { activeHtmlVideo.pause(); activeHtmlVideo.src = ''; activeHtmlVideo = null; }
+    activeCinema = null;
+    stopAmbientAudio();
+    playerWrap.innerHTML = '';
+  }
 
   function recordView(vid) {
     if (viewedSet[vid]) return;
     viewedSet[vid] = true;
     fetch('/watch/' + vid + '/view', {
       method: 'POST',
-      headers: { 'X-CSRF-Token': CSRF },
+      headers: { 'X-CSRF-Token': csrf(), 'X-Requested-With': 'XMLHttpRequest' },
       credentials: 'same-origin'
     }).then(function (r) { return r.json(); })
       .then(function (j) {
-        var el = document.querySelector('[data-watch-views="' + vid + '"]');
-        if (el && typeof j.viewsCount === 'number') el.textContent = j.viewsCount;
-      });
+        if (typeof j.viewsCount === 'number') {
+          var vObj = VIDEOS.find(function (x) { return x.id === vid; });
+          if (vObj) vObj.viewsCount = j.viewsCount;
+          var ge = document.querySelector('[data-grid-views="' + vid + '"]');
+          if (ge) ge.textContent = j.viewsCount;
+          if (activeVideo && activeVideo.id === vid) {
+            document.getElementById('ytStatsLine').textContent = j.viewsCount + ' views · ' + activeVideo.time + ' · ' + activeVideo.category;
+          }
+        }
+      }).catch(function () {});
   }
 
-  function emitSync(vid, time, paused) {
-    var convId = Number(partySelect.value || 0);
-    if (!convId || !window.fmRealtime) return;
-    window.fmRealtime.send('watch:sync', { conversationId: convId, videoId: vid, time: time, paused: paused });
-    statusEl.textContent = (paused ? 'Paused' : 'Playing') + ' · Synced at ' + Math.floor(time) + 's';
-  }
-
-  /* Real HTML5 video listeners */
-  document.querySelectorAll('video[data-video-id]').forEach(function (v) {
-    var vid = Number(v.dataset.videoId);
-    v.addEventListener('play', function () { recordView(vid); emitSync(vid, v.currentTime, false); });
-    v.addEventListener('pause', function () { emitSync(vid, v.currentTime, true); });
-    v.addEventListener('seeked', function () { emitSync(vid, v.currentTime, v.paused); });
-  });
-
-  /* Interactive Demo Canvas Cinema Player (Zero broken media URLs) */
-  document.querySelectorAll('canvas[data-canvas-cinema]').forEach(function (cv) {
-    var vid = Number(cv.dataset.canvasCinema);
-    var theme = cv.dataset.theme;
-    var dur = Number(cv.dataset.duration || 45);
-    var ctx = cv.getContext('2d');
-    var toggleBtn = document.querySelector('[data-cinema-toggle="' + vid + '"]');
-    var seekEl = document.querySelector('[data-cinema-seek="' + vid + '"]');
-    var timeEl = document.querySelector('[data-cinema-time="' + vid + '"]');
-    var state = { playing: false, t: 0, last: performance.now() };
-
-    function fmt(sec) {
-      var s = Math.floor(sec);
-      return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+  function renderComments(v) {
+    var list = document.getElementById('ytCommentsList');
+    document.getElementById('ytCommentCount').textContent = String((v.comments || []).length);
+    list.innerHTML = '';
+    if (!v.comments || v.comments.length === 0) {
+      list.innerHTML = '<div class="small text-body-secondary">No comments yet. Be the first to share your thoughts.</div>';
+      return;
     }
-    function draw(now) {
-      if (state.playing) {
-        state.t += (now - state.last) / 1000;
-        if (state.t >= dur) { state.t = 0; state.playing = false; toggleBtn.innerHTML = '<i class="bi bi-play-fill"></i>'; }
-        seekEl.value = state.t;
-      }
-      state.last = now;
-      timeEl.textContent = fmt(state.t);
+    v.comments.forEach(function (c) {
+      var row = document.createElement('div');
+      row.className = 'd-flex align-items-start gap-2';
+      var av = document.createElement('img');
+      av.src = c.authorAvatar; av.className = 'rounded-circle object-fit-cover flex-shrink-0'; av.width = 34; av.height = 34;
+      var box = document.createElement('div'); box.className = 'min-w-0';
+      var head = document.createElement('div'); head.className = 'small';
+      var nm = document.createElement('strong'); nm.textContent = c.authorName + ' ';
+      var tm = document.createElement('span'); tm.className = 'text-body-secondary'; tm.textContent = c.time || '';
+      head.appendChild(nm); head.appendChild(tm);
+      var txt = document.createElement('div'); txt.className = 'small mt-1'; txt.textContent = c.body;
+      box.appendChild(head); box.appendChild(txt);
+      row.appendChild(av); row.appendChild(box);
+      list.appendChild(row);
+    });
+  }
 
-      var w = cv.width, h = cv.height;
-      var grad = ctx.createLinearGradient(0, 0, w, h);
-      if (theme === 'winter') {
-        grad.addColorStop(0, '#0f172a'); grad.addColorStop(0.5, '#1e3a8a'); grad.addColorStop(1, '#312e81');
+  function renderUpNext(currentId) {
+    var box = document.getElementById('ytUpNextList');
+    box.innerHTML = '';
+    VIDEOS.forEach(function (v) {
+      var item = document.createElement('div');
+      item.className = 'yt-next-item' + (v.id === currentId ? ' playing' : '');
+      var thumbHtml = '';
+      if (v.isDocPost) {
+        var fb = v.fileBadge || { label: 'FILE', icon: 'bi-file-earmark-fill', color: '#334155' };
+        thumbHtml = '<div class="w-100 h-100 d-flex flex-column align-items-center justify-content-center text-white" style="background:' + escapeHtml(fb.color) + ';"><i class="bi ' + escapeHtml(fb.icon) + ' fs-4"></i><small class="font-mono" style="font-size:.58rem;">' + escapeHtml(fb.label) + '</small></div>';
+      } else if (v.isImagePost && v.mediaUrl) {
+        thumbHtml = '<img src="' + escapeHtml(v.mediaUrl) + '" alt="">';
+      } else if (v.mediaUrl) {
+        thumbHtml = '<video src="' + escapeHtml(v.mediaUrl) + '#t=0.5" muted playsinline preload="metadata"></video>';
       } else {
-        grad.addColorStop(0, '#0f172a'); grad.addColorStop(0.5, '#7c2d12'); grad.addColorStop(1, '#f59e0b');
+        var bg = v.posterTheme === 'winter' ? 'linear-gradient(135deg,#091126,#1d4ed8)' :
+                 v.posterTheme === 'aurora' ? 'linear-gradient(135deg,#04121b,#0f766e,#4338ca)' :
+                 v.posterTheme === 'sunset' ? 'linear-gradient(135deg,#1e1b4b,#be185d,#ea580c)' :
+                 'linear-gradient(135deg,#0f172a,#9a3412,#f59e0b)';
+        thumbHtml = '<div class="w-100 h-100 d-grid text-white" style="place-items:center;background:' + bg + ';"><i class="bi bi-play-fill fs-3 opacity-75"></i></div>';
       }
-      ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, w, h);
+      var durTxt = v.durationSec > 0 ? fmtTime(v.durationSec) : (v.isDocPost ? (v.fileBadge && v.fileBadge.label || 'DOC') : 'PHOTO');
+      item.innerHTML =
+        '<div class="yt-next-thumb">' + thumbHtml + '<span class="yt-dur" style="font-size:.64rem;">' + escapeHtml(durTxt) + '</span></div>' +
+        '<div class="min-w-0">' +
+        '  <div class="yt-next-t">' + escapeHtml(v.title) + '</div>' +
+        '  <div class="yt-next-m text-truncate">' + escapeHtml(v.authorName) + '</div>' +
+        '  <div class="yt-next-m">' + Number(v.viewsCount) + ' views · ' + escapeHtml(v.time) + '</div>' +
+        '</div>';
+      item.addEventListener('click', function () { openWatch(v.id); });
+      box.appendChild(item);
+    });
+  }
 
-      var phase = state.t * 1.4;
-      for (var i = 0; i < 18; i++) {
-        var x = ((i * 89 + phase * 36) % (w + 60)) - 30;
-        var y = (Math.sin(phase + i) * 0.35 + 0.5) * h;
-        ctx.beginPath();
-        ctx.arc(x, y, 4 + (i % 5) * 4, 0, Math.PI * 2);
-        ctx.fillStyle = 'rgba(255,255,255,' + (0.08 + (i % 4) * 0.04) + ')';
-        ctx.fill();
-      }
-      ctx.fillStyle = 'rgba(255,255,255,0.88)';
-      ctx.font = '700 22px system-ui, sans-serif';
-      ctx.fillText(theme === 'winter' ? 'Winter Snowfall Cinema' : 'Mountain Sunrise Reel', 28, 66);
-      requestAnimationFrame(draw);
+  function openWatch(vid) {
+    var v = VIDEOS.find(function (x) { return x.id === Number(vid); });
+    if (!v) return;
+    overlayOpen = true;
+    previewVideos.forEach(function (pv) { pv.pause(); });
+    teardownPlayer();
+    activeVideo = v;
+
+    document.getElementById('ytBarTitle').textContent = v.title;
+    document.getElementById('ytWatchTitle').textContent = v.title;
+    document.getElementById('ytAuthorAv').src = v.authorAvatar;
+    var nmEl = document.getElementById('ytAuthorName');
+    nmEl.textContent = v.authorName;
+    if (v.authorVerified) {
+      var ic = document.createElement('i');
+      ic.className = 'bi bi-patch-check-fill fm-verified ms-1';
+      nmEl.appendChild(ic);
     }
-    requestAnimationFrame(draw);
-
-    toggleBtn.addEventListener('click', function () {
-      state.playing = !state.playing;
-      toggleBtn.innerHTML = state.playing ? '<i class="bi bi-pause-fill"></i>' : '<i class="bi bi-play-fill"></i>';
-      if (state.playing) recordView(vid);
-      emitSync(vid, state.t, !state.playing);
-    });
-    seekEl.addEventListener('input', function () {
-      state.t = Number(seekEl.value);
-      emitSync(vid, state.t, !state.playing);
-    });
-    cinemaPlayers[vid] = {
-      sync: function (time, paused) {
-        state.t = Number(time || 0);
-        state.playing = !paused;
-        seekEl.value = state.t;
-        toggleBtn.innerHTML = state.playing ? '<i class="bi bi-pause-fill"></i>' : '<i class="bi bi-play-fill"></i>';
-      }
+    document.getElementById('ytAuthorMeta').textContent = v.category + ' · ' + v.time;
+    document.getElementById('ytAuthorBtn').onclick = function () {
+      if (window.openUserSocialCard) window.openUserSocialCard(v.userId);
     };
-  });
 
-  /* Receive Watch Together sync */
-  window.addEventListener('fm:watch:sync', function (e) {
-    var d = e.detail;
-    if (!d || Number(partySelect.value || 0) !== d.conversationId) return;
-    var vidEl = document.querySelector('video[data-video-id="' + d.videoId + '"]');
-    if (vidEl) {
-      if (Math.abs(vidEl.currentTime - d.time) > 1.5) vidEl.currentTime = d.time;
-      if (d.paused && !vidEl.paused) vidEl.pause();
-      if (!d.paused && vidEl.paused) vidEl.play().catch(function () {});
-    } else if (cinemaPlayers[d.videoId]) {
-      cinemaPlayers[d.videoId].sync(d.time, d.paused);
+    var likeBtn = document.getElementById('ytLikeBtn');
+    likeBtn.className = 'btn btn-sm rounded-0 px-3 fw-semibold ' + (v.likedByMe ? 'btn-danger' : 'btn-outline-secondary');
+    document.getElementById('ytLikeIcon').className = 'bi me-1 ' + (v.likedByMe ? 'bi-heart-fill' : 'bi-heart');
+    document.getElementById('ytLikeCount').textContent = String(v.likeCount || 0);
+
+    var dlBtn = document.getElementById('ytDownloadBtn');
+    if (v.mediaUrl) {
+      dlBtn.href = v.mediaUrl;
+      dlBtn.setAttribute('download', v.fileName || v.title);
+      dlBtn.classList.remove('d-none');
+    } else {
+      dlBtn.classList.add('d-none');
     }
-    statusEl.textContent = d.byName + ' synced playback at ' + Math.floor(d.time) + 's';
+
+    var delForm = document.getElementById('ytDeleteForm');
+    if (v.userId === ME_ID || IS_ADMIN) {
+      delForm.action = '/watch/' + v.id + '/delete';
+      delForm.classList.remove('d-none');
+    } else {
+      delForm.classList.add('d-none');
+    }
+
+    var attBox = document.getElementById('ytAttachmentBox');
+    if (v.attachmentUrl && v.attachmentName) {
+      var ab = v.attachmentBadge || { label: 'FILE', icon: 'bi-file-earmark-fill', color: '#334155' };
+      attBox.innerHTML =
+        '<a href="' + escapeHtml(v.attachmentUrl) + '" download="' + escapeHtml(v.attachmentName) + '" class="fm-file-card sharp">' +
+        '  <span class="fm-file-badge" style="border-radius:0;background:' + escapeHtml(ab.color) + ';"><i class="bi ' + escapeHtml(ab.icon) + '"></i><small>' + escapeHtml(ab.label) + '</small></span>' +
+        '  <span class="fm-file-meta"><span class="d-block fm-file-name">' + escapeHtml(v.attachmentName) + '</span>' +
+        '  <span class="d-block fm-file-sub">Attached ' + escapeHtml(ab.label) + (v.attachmentSizeFormatted ? ' · ' + escapeHtml(v.attachmentSizeFormatted) : '') + '</span></span>' +
+        '  <span class="fm-file-dl"><i class="bi bi-download"></i></span>' +
+        '</a>';
+      attBox.classList.remove('d-none');
+    } else {
+      attBox.innerHTML = '';
+      attBox.classList.add('d-none');
+    }
+
+    document.getElementById('ytStatsLine').textContent = v.viewsCount + ' views · ' + v.time + ' · ' + v.category;
+    document.getElementById('ytDescText').textContent = v.description || 'No description provided.';
+
+    /* Mount Fullscreen Stage (WITH SOUND for video & demo cinema) */
+    if (v.isDocPost) {
+      var fb = v.fileBadge || { label: 'FILE', icon: 'bi-file-earmark-fill', color: '#334155' };
+      playerWrap.innerHTML =
+        '<div class="w-100 h-100 d-flex flex-column align-items-center justify-content-center text-white p-4 text-center" style="background:linear-gradient(135deg,' + escapeHtml(fb.color) + ',#090d16);">' +
+        '  <i class="bi ' + escapeHtml(fb.icon) + '" style="font-size:4.2rem;"></i>' +
+        '  <div class="font-mono fw-bold mt-2 mb-1" style="letter-spacing:.1em;font-size:.82rem;">' + escapeHtml(fb.label) + (v.fileSizeFormatted ? ' · ' + escapeHtml(v.fileSizeFormatted) : '') + '</div>' +
+        '  <div class="fw-bold fs-5 text-break mb-3" style="max-width:520px;">' + escapeHtml(v.fileName || v.title) + '</div>' +
+        '  <a href="' + escapeHtml(v.mediaUrl) + '" download="' + escapeHtml(v.fileName || v.title) + '" class="btn btn-light rounded-0 px-4 fw-bold"><i class="bi bi-download me-2"></i>Download ' + escapeHtml(fb.label) + '</a>' +
+        '</div>';
+    } else if (v.isImagePost && v.mediaUrl) {
+      var im = document.createElement('img');
+      im.src = v.mediaUrl; im.alt = v.title;
+      playerWrap.appendChild(im);
+    } else if (v.mediaUrl) {
+      var hv = document.createElement('video');
+      hv.src = v.mediaUrl;
+      hv.controls = true;
+      hv.autoplay = true;
+      hv.playsInline = true;
+      hv.muted = false;
+      activeHtmlVideo = hv;
+      hv.addEventListener('play', function () { emitSync(v.id, hv.currentTime, false); });
+      hv.addEventListener('pause', function () { emitSync(v.id, hv.currentTime, true); });
+      hv.addEventListener('seeked', function () { emitSync(v.id, hv.currentTime, hv.paused); });
+      playerWrap.appendChild(hv);
+      var pp = hv.play();
+      if (pp && pp.catch) {
+        pp.catch(function () { hv.muted = true; hv.play().catch(function () {}); });
+      }
+    } else {
+      var cv = document.createElement('canvas');
+      cv.width = 1280; cv.height = 720;
+      playerWrap.appendChild(cv);
+      var dur = Number(v.durationSec || 45);
+      var st = { playing: true, muted: false, t: 0, last: performance.now(), dur: dur, theme: v.posterTheme || 'aurora' };
+      activeCinema = st;
+
+      var ctrl = document.createElement('div');
+      ctrl.className = 'yt-canvas-bar';
+      ctrl.innerHTML =
+        '<input type="range" class="form-range m-0" min="0" max="' + dur + '" step="0.1" value="0" id="ytCSeek">' +
+        '<div class="yt-canvas-btns">' +
+        '  <div class="d-flex align-items-center gap-2">' +
+        '    <button type="button" class="yt-c-btn" id="ytCToggle" title="Play/Pause"><i class="bi bi-pause-fill"></i></button>' +
+        '    <button type="button" class="yt-c-btn" id="ytCMute" title="Sound On/Off"><i class="bi bi-volume-up-fill"></i></button>' +
+        '    <small class="tabular-nums ms-1" id="ytCTime">0:00 / ' + fmtTime(dur) + '</small>' +
+        '  </div>' +
+        '  <small class="text-white-50 d-none d-sm-inline">Ambient cinema audio</small>' +
+        '</div>';
+      playerWrap.appendChild(ctrl);
+
+      var seekEl = document.getElementById('ytCSeek');
+      var togEl = document.getElementById('ytCToggle');
+      var mutEl = document.getElementById('ytCMute');
+      var timEl = document.getElementById('ytCTime');
+
+      startAmbientAudio(st.theme, false);
+
+      togEl.addEventListener('click', function () {
+        st.playing = !st.playing;
+        togEl.innerHTML = st.playing ? '<i class="bi bi-pause-fill"></i>' : '<i class="bi bi-play-fill"></i>';
+        setAmbientVolume(!st.playing || st.muted);
+        emitSync(v.id, st.t, !st.playing);
+      });
+      mutEl.addEventListener('click', function () {
+        st.muted = !st.muted;
+        mutEl.innerHTML = st.muted ? '<i class="bi bi-volume-mute-fill"></i>' : '<i class="bi bi-volume-up-fill"></i>';
+        setAmbientVolume(!st.playing || st.muted);
+      });
+      seekEl.addEventListener('input', function () {
+        st.t = Number(seekEl.value);
+        emitSync(v.id, st.t, !st.playing);
+      });
+
+      var ctx = cv.getContext('2d');
+      (function loop(now) {
+        if (!activeCinema) return;
+        if (st.playing) {
+          st.t += (now - st.last) / 1000;
+          if (st.t >= dur) st.t = 0;
+          seekEl.value = st.t;
+        }
+        st.last = now;
+        timEl.textContent = fmtTime(st.t) + ' / ' + fmtTime(dur);
+        drawCinemaFrame(ctx, cv.width, cv.height, st.theme, st.t, v.title, true);
+        cinemaRaf = requestAnimationFrame(loop);
+      })(performance.now());
+    }
+
+    renderComments(v);
+    renderUpNext(v.id);
+    overlay.classList.add('show');
+    document.getElementById('ytOvScroll').scrollTop = 0;
+    recordView(v.id);
+  }
+
+  function closeWatch() {
+    teardownPlayer();
+    activeVideo = null;
+    overlayOpen = false;
+    overlay.classList.remove('show');
+    if (document.fullscreenElement) document.exitFullscreen().catch(function () {});
+  }
+
+  document.querySelectorAll('[data-yt-open]').forEach(function (card) {
+    card.addEventListener('click', function () { openWatch(card.dataset.ytOpen); });
+  });
+  document.getElementById('ytClose').addEventListener('click', closeWatch);
+  document.getElementById('ytCloseX').addEventListener('click', closeWatch);
+  document.getElementById('ytNativeFs').addEventListener('click', function () {
+    if (playerWrap.requestFullscreen) playerWrap.requestFullscreen().catch(function () {});
+  });
+  document.addEventListener('keydown', function (e) {
+    if (overlayOpen && e.key === 'Escape' && document.activeElement.tagName !== 'INPUT') closeWatch();
   });
 
-  /* Like & Comment */
-  document.addEventListener('click', function (e) {
-    var lb = e.target.closest('[data-watch-like]');
-    if (!lb) return;
-    var vid = lb.dataset.watchLike;
+  /* Like in overlay */
+  document.getElementById('ytLikeBtn').addEventListener('click', function () {
+    if (!activeVideo) return;
+    var vid = activeVideo.id;
     fetch('/watch/' + vid + '/like', {
       method: 'POST',
-      headers: { 'Accept': 'application/json', 'X-CSRF-Token': CSRF },
+      headers: { 'Accept': 'application/json', 'X-CSRF-Token': csrf(), 'X-Requested-With': 'XMLHttpRequest' },
       credentials: 'same-origin'
     }).then(function (r) { return r.json(); })
       .then(function (j) {
         if (typeof j.likeCount === 'number') {
-          lb.className = 'btn btn-sm rounded-pill px-3 ' + (j.liked ? 'btn-danger' : 'btn-outline-secondary');
-          lb.querySelector('i').className = 'bi me-1 ' + (j.liked ? 'bi-heart-fill' : 'bi-heart');
-          lb.querySelector('[data-watch-likes]').textContent = j.likeCount;
+          activeVideo.likedByMe = j.liked;
+          activeVideo.likeCount = j.likeCount;
+          var btn = document.getElementById('ytLikeBtn');
+          btn.className = 'btn btn-sm rounded-0 px-3 fw-semibold ' + (j.liked ? 'btn-danger' : 'btn-outline-secondary');
+          document.getElementById('ytLikeIcon').className = 'bi me-1 ' + (j.liked ? 'bi-heart-fill' : 'bi-heart');
+          document.getElementById('ytLikeCount').textContent = String(j.likeCount);
         }
       });
   });
 
-  document.querySelectorAll('[data-watch-comment-form]').forEach(function (f) {
-    f.addEventListener('submit', function (e) {
-      e.preventDefault();
-      var vid = f.dataset.watchCommentForm;
-      var inp = f.querySelector('input');
-      var text = inp.value.trim();
-      if (!text) return;
-      fetch('/watch/' + vid + '/comment', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-Token': CSRF },
-        body: JSON.stringify({ body: text }),
-        credentials: 'same-origin'
-      }).then(function (r) { return r.json(); })
-        .then(function (j) {
-          if (j.comment) {
-            inp.value = '';
-            var box = document.querySelector('[data-watch-comments="' + vid + '"]');
-            var row = document.createElement('div');
-            row.className = 'd-flex align-items-start gap-2 small';
-            var av = document.createElement('img');
-            av.src = j.comment.authorAvatar; av.className = 'rounded-circle object-fit-cover'; av.width = 24; av.height = 24;
-            var wrap = document.createElement('div'); wrap.className = 'min-w-0';
-            var strong = document.createElement('strong'); strong.textContent = j.comment.authorName + ' ';
-            var span = document.createElement('span'); span.className = 'text-body-secondary'; span.textContent = j.comment.body;
-            wrap.appendChild(strong); wrap.appendChild(span);
-            row.appendChild(av); row.appendChild(wrap);
-            box.appendChild(row);
-            var cnt = document.querySelector('[data-watch-ccount="' + vid + '"]');
-            if (cnt) cnt.textContent = String((parseInt(cnt.textContent, 10) || 0) + 1);
-          }
-        });
-    });
+  /* Comment in overlay */
+  document.getElementById('ytCommentForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    if (!activeVideo) return;
+    var inp = document.getElementById('ytCommentInput');
+    var text = inp.value.trim();
+    if (!text) return;
+    fetch('/watch/' + activeVideo.id + '/comment', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-Token': csrf(), 'X-Requested-With': 'XMLHttpRequest' },
+      body: JSON.stringify({ body: text }),
+      credentials: 'same-origin'
+    }).then(function (r) { return r.json(); })
+      .then(function (j) {
+        if (j.comment) {
+          inp.value = '';
+          activeVideo.comments.push(j.comment);
+          renderComments(activeVideo);
+        } else if (window.toastr) {
+          toastr.error(j.error || 'Could not post comment');
+        }
+      });
+  });
+
+  /* Receive Watch Together WS sync */
+  window.addEventListener('fm:watch:sync', function (e) {
+    var d = e.detail;
+    if (!d || Number(partySelect.value || 0) !== Number(d.conversationId)) return;
+    var time = Number(d.time != null ? d.time : d.currentTime || 0);
+    var paused = typeof d.paused === 'boolean' ? d.paused : d.action === 'pause';
+    if (activeVideo && activeVideo.id === Number(d.videoId)) {
+      if (activeHtmlVideo) {
+        if (Math.abs(activeHtmlVideo.currentTime - time) > 1.5) activeHtmlVideo.currentTime = time;
+        if (paused && !activeHtmlVideo.paused) activeHtmlVideo.pause();
+        if (!paused && activeHtmlVideo.paused) activeHtmlVideo.play().catch(function () {});
+      } else if (activeCinema) {
+        activeCinema.t = time;
+        activeCinema.playing = !paused;
+        setAmbientVolume(paused || activeCinema.muted);
+      }
+    }
+    statusEl.textContent = (d.byName || d.userName || 'Friend') + ' · ' + fmtTime(time);
   });
 })();
 </script>

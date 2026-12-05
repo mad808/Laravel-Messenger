@@ -14,7 +14,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="csrf-token" content="<%= csrfToken %>">
-  <meta name="theme-color" content="#0d6efd">
+  <meta name="theme-color" content="#2563eb">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -26,32 +26,21 @@
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <script>document.documentElement.setAttribute('data-bs-theme', localStorage.getItem('theme') || 'light');</script>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script>
+    document.documentElement.setAttribute('data-bs-theme', localStorage.getItem('theme') || 'light');
+    window.__AUTH_USER_ID__ = <%= user.id %>;
+    window.__CSRF_TOKEN__ = <%- JSON.stringify(csrfToken) %>;
+    window.getCsrfToken = function () {
+      var m = document.querySelector('meta[name="csrf-token"]');
+      var v = (m && m.getAttribute('content')) || window.__CSRF_TOKEN__ || '';
+      return (v && v !== 'undefined' && v !== 'null') ? v : '';
+    };
+  </script>
   <link rel="stylesheet" href="/assets/css/bootstrap.min.css">
   <link rel="stylesheet" href="/assets/css/bootstrap-icons.min.css">
   <link rel="stylesheet" href="/assets/css/toastr.min.css">
   <link rel="stylesheet" href="/assets/css/app.css">
-  <style>
-    .sb-brand-bar {
-      display: flex; align-items: center; gap: .55rem;
-      padding: .72rem .9rem .2rem; font-weight: 800; font-size: .96rem;
-    }
-    .sb-brand-bar img { width: 28px; height: 28px; border-radius: 8px; object-fit: contain; }
-    .sb-brand-ico {
-      width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center;
-      background: linear-gradient(135deg, #2563eb, #7c3aed); color: #fff; font-size: .88rem;
-    }
-    .sb-footer-author {
-      padding: .5rem .9rem; border-top: 1px solid var(--bs-border-color);
-      font-size: .74rem; color: var(--bs-secondary-color);
-      display: flex; align-items: center; justify-content: space-between;
-    }
-    .online-dot {
-      position: absolute; right: 1px; bottom: 1px; width: 12px; height: 12px;
-      border-radius: 50%; background: #22c55e; border: 2px solid var(--fm-surface);
-    }
-  </style>
 </head>
 <body class="<%= _isInChat ? '' : 'has-mob-nav' %>">
 <div class="app-shell">
@@ -62,9 +51,10 @@
       <% } else { %>
         <span class="sb-brand-ico"><i class="bi bi-chat-heart-fill"></i></span>
       <% } %>
-      <span class="text-truncate"><%= siteName %></span>
-      <a href="/profile#stars" class="ms-auto text-decoration-none text-warning-emphasis fw-bold tabular-nums" style="font-size:.78rem;" title="<%= __('Your Star Balance') %>">
-        <i class="bi bi-stars text-warning"></i> <span id="navStarBalance"><%= _stars %></span>
+      <span class="text-truncate sb-brand-name"><%= siteName %></span>
+      <a href="/profile#stars" class="ms-auto sb-star-link tabular-nums" title="<%= __('Your Star Balance') %>">
+        <i class="bi bi-stars"></i>
+        <span id="navStarBalance"><%= _stars %></span>
       </a>
     </div>
 
@@ -87,7 +77,7 @@
         <button class="icon-btn" type="button" data-bs-toggle="dropdown" aria-label="Menu">
           <i class="bi bi-three-dots-vertical"></i>
         </button>
-        <ul class="dropdown-menu dropdown-menu-end shadow border-0 sb-menu">
+        <ul class="dropdown-menu dropdown-menu-end shadow-lg border sb-menu">
           <li><a class="dropdown-item" href="/profile"><i class="bi bi-person me-2 text-primary"></i><%= __('Profile') %></a></li>
           <li><a class="dropdown-item" href="/watch"><i class="bi bi-play-btn me-2 text-danger"></i><%= __('Watch & Cinema') %></a></li>
           <li><a class="dropdown-item" href="/subscriptions"><i class="bi bi-star me-2 text-warning"></i><%= __('Upgrade to Pro') %></a></li>
@@ -112,7 +102,7 @@
         <i class="bi bi-chat-dots-fill"></i><span><%= __('Chats') %></span>
       </a>
       <a href="/stories" class="<%= currentPath.startsWith('/stories') ? 'active' : '' %>">
-        <i class="bi bi-fire"></i><span><%= __('Stories') %></span>
+        <i class="bi bi-camera-reels-fill"></i><span><%= __('Stories') %></span>
       </a>
       <a href="/watch" class="<%= currentPath.startsWith('/watch') ? 'active' : '' %>">
         <i class="bi bi-play-btn-fill"></i><span><%= __('Watch') %></span>
@@ -170,14 +160,13 @@
       </div>
 
       <div class="d-flex align-items-center gap-1">
-        <button type="button" class="btn btn-primary btn-sm rounded-pill d-none align-items-center gap-1" data-pwa-install-btn title="<%= __('Install App') %>">
+        <button type="button" class="btn btn-primary btn-sm rounded-3 d-none align-items-center gap-1 px-2.5" data-pwa-install-btn title="<%= __('Install App') %>">
           <i class="bi bi-download"></i>
-          <span class="d-none d-sm-inline"><%= __('Install App') %></span>
+          <span class="d-none d-sm-inline"><%= __('Install') %></span>
         </button>
         <% if (user.role === 'admin' || user.role === 'moderator') { %>
-          <a href="/admin/dashboard" class="btn btn-outline-danger btn-sm rounded-pill d-flex align-items-center" title="Admin Panel">
-            <i class="bi bi-shield-lock-fill"></i>
-            <span class="d-none d-md-inline ms-1"><%= __('Admin') %></span>
+          <a href="/admin/dashboard" class="icon-btn text-danger" title="<%= __('Admin Panel') %>" aria-label="<%= __('Admin Panel') %>">
+            <i class="bi bi-shield-lock"></i>
           </a>
         <% } %>
 
@@ -185,36 +174,36 @@
         <div class="dropdown">
           <button class="icon-btn position-relative" type="button" data-bs-toggle="dropdown" aria-label="<%= __('Notifications') %>">
             <i class="bi bi-bell"></i>
-            <span id="navNotifBadge" class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger <%= unreadNotificationsCount > 0 ? '' : 'd-none' %>" style="font-size:0.55rem;padding:0.25em 0.45em;">
-              <%= unreadNotificationsCount %>
+            <span id="navNotifBadge" class="fm-notif-dot <%= unreadNotificationsCount > 0 ? '' : 'd-none' %>">
+              <%= unreadNotificationsCount > 99 ? '99+' : unreadNotificationsCount %>
             </span>
           </button>
-          <ul class="dropdown-menu dropdown-menu-end shadow border-0 mt-2" style="width: 300px; border-radius: 14px; padding: 0;">
-            <li class="dropdown-header bg-body-tertiary rounded-top py-2 d-flex justify-content-between align-items-center">
-              <span class="fw-bold"><%= __('Notifications') %></span>
-              <a href="/notifications" class="text-decoration-none small"><%= __('View All') %></a>
+          <ul class="dropdown-menu dropdown-menu-end shadow-lg border mt-2 p-0 overflow-hidden" style="width: 310px; border-radius: 14px;">
+            <li class="dropdown-header bg-body-tertiary py-2.5 px-3 d-flex justify-content-between align-items-center border-bottom">
+              <span class="fw-bold text-body"><%= __('Notifications') %></span>
+              <a href="/notifications" class="text-decoration-none small fw-semibold"><%= __('View All') %></a>
             </li>
-            <div style="max-height: 300px; overflow-y: auto;">
+            <div style="max-height: 320px; overflow-y: auto;">
               <% if (unreadNotifications.length > 0) { %>
                 <% for (const n of unreadNotifications) { %>
                   <li>
-                    <a class="dropdown-item py-2 border-bottom" href="/notifications">
+                    <a class="dropdown-item py-2.5 px-3 border-bottom" href="/notifications">
                       <div class="d-flex align-items-start gap-2">
-                        <div class="bg-primary-subtle text-primary rounded-circle p-2 mt-1 d-flex align-items-center justify-content-center" style="width:32px;height:32px;">
-                          <i class="bi bi-bell-fill" style="font-size:0.8rem;"></i>
+                        <div class="bg-primary-subtle text-primary rounded-circle d-flex align-items-center justify-content-center flex-shrink-0 mt-1" style="width:32px;height:32px;">
+                          <i class="bi bi-bell-fill" style="font-size:0.78rem;"></i>
                         </div>
                         <div class="flex-grow-1 overflow-hidden">
-                          <div class="fw-semibold text-truncate" style="font-size:0.85rem;"><%= n.title %></div>
-                          <p class="mb-0 text-muted text-truncate" style="font-size:0.75rem;"><%= n.body %></p>
-                          <small class="text-muted" style="font-size:0.65rem;"><%= helpers.diffForHumans(n.createdAt) %></small>
+                          <div class="fw-semibold text-truncate" style="font-size:0.84rem;"><%= n.title %></div>
+                          <p class="mb-0 text-body-secondary text-truncate" style="font-size:0.76rem;"><%= n.body %></p>
+                          <small class="text-body-secondary opacity-75" style="font-size:0.68rem;"><%= helpers.diffForHumans(n.createdAt) %></small>
                         </div>
                       </div>
                     </a>
                   </li>
                 <% } %>
               <% } else { %>
-                <li class="text-center py-4 text-muted">
-                  <i class="bi bi-bell-slash fs-4 mb-2 d-block opacity-50"></i>
+                <li class="text-center py-4 text-body-secondary">
+                  <i class="bi bi-bell-slash fs-4 mb-2 d-block opacity-40"></i>
                   <small><%= __('No new notifications') %></small>
                 </li>
               <% } %>
@@ -227,10 +216,10 @@
           <button class="icon-btn" type="button" data-bs-toggle="dropdown" aria-label="Language">
             <i class="bi bi-globe2"></i>
           </button>
-          <ul class="dropdown-menu dropdown-menu-end shadow border-0">
-            <li><a class="dropdown-item <%= locale === 'en' ? 'active' : '' %>" href="/language/en">🇬🇧 English</a></li>
-            <li><a class="dropdown-item <%= locale === 'tk' ? 'active' : '' %>" href="/language/tk">🇹🇲 Türkmençe</a></li>
-            <li><a class="dropdown-item <%= locale === 'ru' ? 'active' : '' %>" href="/language/ru">🇷🇺 Русский</a></li>
+          <ul class="dropdown-menu dropdown-menu-end shadow-lg border sb-menu">
+            <li><a class="dropdown-item <%= locale === 'en' ? 'active' : '' %>" href="/language/en">English</a></li>
+            <li><a class="dropdown-item <%= locale === 'tk' ? 'active' : '' %>" href="/language/tk">Türkmençe</a></li>
+            <li><a class="dropdown-item <%= locale === 'ru' ? 'active' : '' %>" href="/language/ru">Русский</a></li>
           </ul>
         </div>
 

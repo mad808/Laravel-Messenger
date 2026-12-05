@@ -1,49 +1,90 @@
 <%- include('../../partials/front-top', { sidebarPartial: '../front/home/sidebar', headerTitle: __('Chats') }) %>
 
 <style>
-  .conv-head { display:flex; align-items:center; justify-content:space-between; gap:.5rem; padding:.25rem 1rem .6rem; font-size:.75rem; font-weight:700; color:var(--bs-secondary-color); }
-  .conv-new { border:0; border-radius:10px; width:30px; height:30px; display:grid; place-items:center; font-size:.82rem; font-weight:700; background:var(--bs-primary); color:#fff; }
+  .conv-head { display:flex; align-items:center; justify-content:space-between; gap:.5rem; padding:.25rem 1rem .55rem; font-size:.72rem; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:var(--fm-muted); }
+  .conv-new { border:0; border-radius:8px; width:28px; height:28px; display:grid; place-items:center; font-size:.82rem; font-weight:700; background:var(--fm-accent); color:#fff; transition:filter .12s; }
   .conv-new:hover { filter:brightness(1.08); }
-  .conv-item { display:flex; align-items:center; gap:.8rem; padding:.78rem 1rem; position:relative; color:var(--bs-body-color); text-decoration:none; border-bottom:1px solid var(--bs-border-color); transition:background-color .12s; }
-  .conv-item:hover { background:var(--bs-tertiary-bg); color:var(--bs-body-color); }
-  .conv-item.active { background:rgba(var(--bs-primary-rgb), .08); }
-  .conv-item.active::before { content:""; position:absolute; left:0; top:10px; bottom:10px; width:3px; border-radius:0 3px 3px 0; background:var(--bs-primary); }
-  .conv-av { position:relative; flex:none; width:48px; height:48px; }
+  .conv-item { display:flex; align-items:center; gap:.75rem; padding:.72rem .95rem; position:relative; color:var(--fm-text); text-decoration:none; border-bottom:1px solid var(--fm-border); transition:background-color .12s; }
+  .conv-item:hover { background:var(--fm-surface-subtle); color:var(--fm-text); }
+  .conv-item.active { background:var(--fm-accent-soft); }
+  .conv-item.active::before { content:""; position:absolute; left:0; top:8px; bottom:8px; width:3px; border-radius:0 3px 3px 0; background:var(--fm-accent); }
+  .conv-av { position:relative; flex:none; width:46px; height:46px; }
   .conv-av img { width:100%; height:100%; border-radius:50%; object-fit:cover; }
-  .conv-grp { position:absolute; right:-3px; bottom:-3px; width:20px; height:20px; display:grid; place-items:center; border-radius:50%; background:var(--bs-primary); color:#fff; font-size:.6rem; border:2px solid var(--fm-surface); }
-  .conv-title { font-weight:700; font-size:.93rem; }
-  .conv-time { flex:none; font-size:.72rem; color:var(--bs-secondary-color); }
-  .conv-preview { margin-top:2px; font-size:.83rem; color:var(--bs-secondary-color); }
-  .conv-you { color:var(--bs-primary); font-weight:600; margin-right:.2rem; }
+  .conv-grp { position:absolute; right:-2px; bottom:-2px; width:19px; height:19px; display:grid; place-items:center; border-radius:50%; background:var(--fm-accent); color:#fff; font-size:.58rem; border:2px solid var(--fm-surface); }
+  .conv-title { font-weight:700; font-size:.91rem; letter-spacing:-0.01em; }
+  .conv-time { flex:none; font-size:.7rem; color:var(--fm-muted); font-variant-numeric:tabular-nums; }
+  .conv-preview { margin-top:2px; font-size:.81rem; color:var(--fm-muted); }
+  .conv-you { color:var(--fm-accent); font-weight:600; margin-right:.2rem; }
 
-  .ig-strip { display:flex; gap:.85rem; overflow-x:auto; padding:.75rem 1rem; background:var(--fm-surface); border-bottom:1px solid var(--bs-border-color); scrollbar-width:none; }
+  .ig-strip { display:flex; gap:.9rem; overflow-x:auto; padding:.8rem 1rem; background:var(--fm-surface); border-bottom:1px solid var(--fm-border); scrollbar-width:none; }
   .ig-strip::-webkit-scrollbar { display:none; }
-  .ig-ring-btn { flex:none; width:64px; text-align:center; text-decoration:none; color:var(--bs-body-color); }
-  .ig-ring { width:58px; height:58px; margin:0 auto .25rem; padding:2.5px; border-radius:50%; background:linear-gradient(45deg,#f59e0b,#ec4899,#7c3aed); }
-  .ig-ring.seen { background:var(--bs-border-color); }
-  .ig-ring.add { background:none; border:2px dashed var(--bs-primary); display:grid; place-items:center; color:var(--bs-primary); font-size:1.35rem; }
-  .ig-ring img { width:100%; height:100%; border-radius:50%; object-fit:cover; border:2px solid var(--fm-surface); }
-  .ig-ring-btn small { display:block; font-size:.7rem; }
+  .ig-ring-btn { flex:none; width:66px; text-align:center; text-decoration:none; color:var(--fm-text); }
+  .ig-ring { width:58px; height:58px; margin:0 auto .28rem; padding:2.5px; border-radius:50%; background:linear-gradient(45deg,#f09433,#dc2743,#bc1888); transition:transform .14s; }
+  .ig-ring-btn:hover .ig-ring { transform:scale(1.05); }
+  .ig-ring.seen { background:var(--fm-border-strong); }
+  .ig-ring.add { background:var(--fm-surface-subtle); border:1.5px dashed var(--fm-accent); display:grid; place-items:center; color:var(--fm-accent); font-size:1.3rem; }
+  .ig-ring img { width:100%; height:100%; border-radius:50%; object-fit:cover; border:2.5px solid var(--fm-surface); display:block; }
+  .ig-ring-btn small { display:block; font-size:.7rem; font-weight:600; }
 
   .mob-chats { background:var(--fm-surface); min-height:100%; }
-  .mob-chats-bar { display:flex; align-items:center; justify-content:space-between; gap:.5rem; padding:.75rem 1rem; border-bottom:1px solid var(--bs-border-color); position:sticky; top:0; z-index:3; background:var(--fm-surface); }
+  .mob-chats-bar { display:flex; align-items:center; justify-content:space-between; gap:.5rem; padding:.72rem 1rem; border-bottom:1px solid var(--fm-border); position:sticky; top:0; z-index:3; background:var(--fm-surface); }
 
-  .welcome { height:100%; min-height:420px; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:2rem 1.5rem; gap:.6rem; }
-  .welcome-card { max-width:560px; width:100%; background:var(--fm-surface); border:1px solid var(--bs-border-color); border-radius:24px; padding:2.25rem 2rem; box-shadow:0 12px 32px rgba(15,23,42,.06); }
-  .welcome-ico { width:84px; height:84px; display:grid; place-items:center; border-radius:24px; margin:0 auto 1rem; background:linear-gradient(135deg, #2563eb, #7c3aed); color:#fff; font-size:2.4rem; overflow:hidden; }
-  .welcome-ico img { width:56px; height:56px; object-fit:contain; }
-  .welcome-stats { display:grid; grid-template-columns:repeat(3, 1fr); gap:.75rem; margin-top:1.5rem; padding-top:1.25rem; border-top:1px solid var(--bs-border-color); }
+  /* Desktop Home Hub */
+  .hub-page { max-width:860px; margin:0 auto; padding:1.75rem 1.5rem 3rem; }
+  .hub-hero {
+    background:var(--fm-surface); border:1px solid var(--fm-border); border-radius:18px;
+    padding:2rem; box-shadow:var(--fm-shadow-sm); position:relative; overflow:hidden;
+  }
+  .hub-hero::before {
+    content:""; position:absolute; inset:0 0 auto 0; height:3px;
+    background:linear-gradient(90deg, #2563eb, #4f46e5, #0ea5e9);
+  }
+  .hub-brand {
+    width:56px; height:56px; border-radius:14px; display:grid; place-items:center;
+    background:linear-gradient(135deg, #2563eb, #4f46e5); color:#fff; font-size:1.6rem;
+    box-shadow:0 8px 22px rgba(37,99,235,.25); flex:none; overflow:hidden;
+  }
+  .hub-brand img { width:100%; height:100%; object-fit:contain; }
+  .hub-title { font-weight:800; font-size:1.45rem; letter-spacing:-0.025em; margin-bottom:.25rem; }
+  .hub-metrics {
+    display:grid; grid-template-columns:repeat(3, 1fr); gap:1rem;
+    margin-top:1.5rem; padding-top:1.25rem; border-top:1px solid var(--fm-border);
+  }
+  .hub-metric-val { font-size:1.3rem; font-weight:800; letter-spacing:-0.02em; font-variant-numeric:tabular-nums; }
+  .hub-metric-lbl { font-size:.74rem; color:var(--fm-muted); font-weight:500; }
+
+  .hub-quick-grid { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:1rem; margin-top:1.15rem; }
+  .hub-link-card {
+    display:flex; align-items:center; gap:.9rem; padding:1rem 1.15rem;
+    background:var(--fm-surface); border:1px solid var(--fm-border); border-radius:14px;
+    text-decoration:none; color:var(--fm-text); box-shadow:var(--fm-shadow-sm);
+    transition:transform .14s, border-color .14s;
+  }
+  .hub-link-card:hover { transform:translateY(-2px); border-color:var(--fm-accent); color:var(--fm-text); }
+  .hub-link-ico {
+    width:44px; height:44px; border-radius:11px; display:grid; place-items:center;
+    font-size:1.2rem; flex:none;
+  }
+
+  .hub-recent {
+    margin-top:1.15rem; background:var(--fm-surface); border:1px solid var(--fm-border);
+    border-radius:16px; overflow:hidden; box-shadow:var(--fm-shadow-sm);
+  }
+  .hub-recent-head {
+    padding:.75rem 1.15rem; border-bottom:1px solid var(--fm-border);
+    font-size:.73rem; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:var(--fm-muted);
+  }
 
   .nc-search { position:relative; }
-  .nc-search .bi-search { position:absolute; left:1rem; top:50%; translate:0 -50%; color:var(--bs-secondary-color); pointer-events:none; }
-  .nc-search input { padding-left:2.5rem; border-radius:12px; }
+  .nc-search .bi-search { position:absolute; left:.9rem; top:50%; translate:0 -50%; color:var(--fm-muted); pointer-events:none; }
+  .nc-search input { padding-left:2.35rem; border-radius:10px; }
   .nc-list { max-height:320px; overflow-y:auto; margin:.75rem -.25rem 0; padding:0 .25rem; }
-  .nc-user { display:flex; align-items:center; gap:.75rem; padding:.55rem .6rem; border-radius:12px; cursor:pointer; border:1.5px solid transparent; transition:background-color .12s, border-color .12s; }
-  .nc-user:hover { background:var(--bs-tertiary-bg); }
+  .nc-user { display:flex; align-items:center; gap:.75rem; padding:.55rem .6rem; border-radius:10px; cursor:pointer; border:1.5px solid transparent; transition:background-color .12s, border-color .12s; }
+  .nc-user:hover { background:var(--fm-surface-subtle); }
   .nc-user input { position:absolute; opacity:0; pointer-events:none; }
-  .nc-user:has(input:checked) { background:rgba(var(--bs-primary-rgb), .1); border-color:var(--bs-primary); }
-  .nc-user img { width:42px; height:42px; flex:none; border-radius:50%; object-fit:cover; }
-  .nc-user .tick { margin-left:auto; color:var(--bs-primary); font-size:1.2rem; opacity:0; }
+  .nc-user:has(input:checked) { background:var(--fm-accent-soft); border-color:var(--fm-accent); }
+  .nc-user img { width:40px; height:40px; flex:none; border-radius:50%; object-fit:cover; }
+  .nc-user .tick { margin-left:auto; color:var(--fm-accent); font-size:1.15rem; opacity:0; }
   .nc-user:has(input:checked) .tick { opacity:1; }
 </style>
 
@@ -52,27 +93,25 @@
   <div class="ig-strip">
     <a href="/stories" class="ig-ring-btn">
       <div class="ig-ring add"><i class="bi bi-plus-lg"></i></div>
-      <small class="text-truncate"><%= __('Stories') %></small>
+      <small class="text-truncate"><%= __('Your story') %></small>
     </a>
     <% for (const sr of storyRings) { %>
       <a href="/stories" class="ig-ring-btn">
         <div class="ig-ring <%= sr.seenAll ? 'seen' : '' %>">
           <img src="<%= sr.avatar %>" alt="<%= sr.name %>">
         </div>
-        <small class="text-truncate fw-semibold"><%= sr.name %></small>
+        <small class="text-truncate"><%= sr.name %></small>
       </a>
     <% } %>
   </div>
 
   <div class="mob-chats-bar">
+    <span class="fw-bold small text-uppercase text-body-secondary" style="letter-spacing:.05em;"><%= __('Chats') %> · <span class="tabular-nums"><%= conversations.length %></span></span>
     <div class="d-flex align-items-center gap-2">
-      <span class="fw-bold"><%= __('Chats') %> · <%= conversations.length %></span>
-    </div>
-    <div class="d-flex align-items-center gap-2">
-      <button type="button" class="btn btn-sm btn-outline-primary rounded-3" data-bs-toggle="modal" data-bs-target="#newGroupModal" title="<%= __('New Group') %>">
+      <button type="button" class="btn btn-sm btn-outline-primary rounded-2" data-bs-toggle="modal" data-bs-target="#newGroupModal" title="<%= __('New Group') %>">
         <i class="bi bi-people-fill"></i>
       </button>
-      <button type="button" class="btn btn-sm btn-primary rounded-3 fw-semibold px-3" data-bs-toggle="modal" data-bs-target="#newChatModal">
+      <button type="button" class="btn btn-sm btn-primary rounded-2 fw-semibold px-3" data-bs-toggle="modal" data-bs-target="#newChatModal">
         <i class="bi bi-plus-lg me-1"></i><%= __('New Chat') %>
       </button>
     </div>
@@ -99,60 +138,128 @@
           <div class="conv-preview text-truncate">
             <% if (!last) { %><span class="fst-italic"><%= __('No messages yet') %></span>
             <% } else if (last.isDeleted) { %><i class="bi bi-slash-circle me-1"></i><span class="fst-italic"><%= __('This message was deleted') %></span>
-            <% } else { %><% if (mine) { %><span class="conv-you"><%= __('You') %>:</span><% } %><%= last.body ? last.body.slice(0, 40) : __('Attachment') %><% } %>
+            <% } else { %><% if (mine) { %><span class="conv-you"><%= __('You') %>:</span><% } %><%= last.body ? last.body.slice(0, 42) : __('Attachment') %><% } %>
           </div>
-          <% if (c.unreadCount > 0) { %><span class="badge rounded-pill bg-primary"><%= c.unreadCount %></span><% } %>
+          <% if (c.unreadCount > 0) { %><span class="badge rounded-pill bg-primary tabular-nums" style="font-size:.66rem;"><%= c.unreadCount %></span><% } %>
         </div>
       </div>
     </a>
   <% } %>
 </div>
 
-<!-- Desktop Welcome & Quick Hub -->
-<div class="welcome d-none d-md-flex">
-  <div class="welcome-card">
-    <div class="welcome-ico">
-      <% if (siteLogo) { %><img src="<%= siteLogo %>" alt="<%= siteName %>"><% } else { %><i class="bi bi-chat-heart-fill"></i><% } %>
-    </div>
-    <h2 class="fw-bold mb-2"><%= siteName %></h2>
-    <p class="text-body-secondary mb-4"><%= __('Select a chat from the left menu to start messaging, or create a new one to connect with your family and friends.') %></p>
-
-    <div class="d-flex flex-wrap justify-content-center gap-2">
-      <button class="btn btn-primary rounded-3 px-4 py-2 fw-bold" data-bs-toggle="modal" data-bs-target="#newChatModal">
-        <i class="bi bi-plus-lg me-2"></i><%= __('New Chat') %>
-      </button>
-      <button class="btn btn-outline-primary rounded-3 px-4 py-2 fw-bold" data-bs-toggle="modal" data-bs-target="#newGroupModal">
-        <i class="bi bi-people-fill me-2"></i><%= __('New Group') %>
-      </button>
-      <a href="/stories" class="btn btn-outline-secondary rounded-3 px-3 py-2 fw-semibold">
-        <i class="bi bi-fire text-warning me-1"></i><%= __('Stories') %>
+<!-- Desktop Welcome Hub + Stories Strip + Recent Chats -->
+<div class="hub-page d-none d-md-block">
+  <% if (storyRings.length > 0) { %>
+    <div class="ig-strip border rounded-4 mb-3" style="box-shadow:var(--fm-shadow-sm);">
+      <a href="/stories" class="ig-ring-btn">
+        <div class="ig-ring add"><i class="bi bi-plus-lg"></i></div>
+        <small class="text-truncate"><%= __('Add Story') %></small>
       </a>
-      <a href="/watch" class="btn btn-outline-secondary rounded-3 px-3 py-2 fw-semibold">
-        <i class="bi bi-play-btn text-danger me-1"></i><%= __('Watch') %>
-      </a>
+      <% for (const sr of storyRings) { %>
+        <a href="/stories" class="ig-ring-btn">
+          <div class="ig-ring <%= sr.seenAll ? 'seen' : '' %>">
+            <img src="<%= sr.avatar %>" alt="<%= sr.name %>">
+          </div>
+          <small class="text-truncate"><%= sr.name %></small>
+        </a>
+      <% } %>
+    </div>
+  <% } %>
+
+  <div class="hub-hero">
+    <div class="d-flex align-items-start justify-content-between flex-wrap gap-3">
+      <div class="d-flex align-items-center gap-3 min-w-0">
+        <div class="hub-brand">
+          <% if (siteLogo) { %><img src="<%= siteLogo %>" alt="<%= siteName %>"><% } else { %><i class="bi bi-chat-heart-fill"></i><% } %>
+        </div>
+        <div class="min-w-0">
+          <h1 class="hub-title text-truncate"><%= __('Welcome') %>, <%= user.name %></h1>
+          <p class="small text-body-secondary mb-0"><%= __('Pick a chat from the sidebar or jump straight into Stories and Watch.') %></p>
+        </div>
+      </div>
+      <div class="d-flex align-items-center gap-2">
+        <button class="btn btn-primary btn-sm rounded-3 px-3 py-2 fw-bold" data-bs-toggle="modal" data-bs-target="#newChatModal">
+          <i class="bi bi-plus-lg me-1"></i><%= __('New Chat') %>
+        </button>
+        <button class="btn btn-outline-secondary btn-sm rounded-3 px-3 py-2 fw-semibold" data-bs-toggle="modal" data-bs-target="#newGroupModal">
+          <i class="bi bi-people me-1"></i><%= __('New Group') %>
+        </button>
+      </div>
     </div>
 
-    <div class="welcome-stats">
+    <div class="hub-metrics">
       <div>
-        <div class="fw-bold fs-5 tabular-nums"><%= conversations.length %></div>
-        <div class="text-body-secondary" style="font-size:.76rem;"><%= __('Chats') %></div>
+        <div class="hub-metric-val"><%= conversations.length %></div>
+        <div class="hub-metric-lbl"><%= __('Active Chats') %></div>
       </div>
       <div>
-        <div class="fw-bold fs-5 tabular-nums"><%= storyRings.length %></div>
-        <div class="text-body-secondary" style="font-size:.76rem;"><%= __('Stories') %></div>
+        <div class="hub-metric-val"><%= storyRings.length %></div>
+        <div class="hub-metric-lbl"><%= __('Active Story Feeds') %></div>
       </div>
       <div>
-        <div class="fw-bold fs-5 tabular-nums"><%= maxUploadMb %> MB</div>
-        <div class="text-body-secondary" style="font-size:.76rem;"><%= __('Max File Size') %></div>
+        <div class="hub-metric-val"><%= maxUploadMb %> MB</div>
+        <div class="hub-metric-lbl"><%= __('Upload Limit') %></div>
       </div>
     </div>
   </div>
+
+  <div class="hub-quick-grid">
+    <a href="/stories" class="hub-link-card">
+      <span class="hub-link-ico" style="background:rgba(225,29,72,.12);color:#e11d48;"><i class="bi bi-camera-reels-fill"></i></span>
+      <div class="min-w-0">
+        <div class="fw-bold small"><%= __('Stories Feed') %></div>
+        <div class="text-body-secondary" style="font-size:.77rem;"><%= __('Photos, muted-preview videos & documents') %></div>
+      </div>
+      <i class="bi bi-chevron-right ms-auto text-body-secondary"></i>
+    </a>
+    <a href="/watch" class="hub-link-card">
+      <span class="hub-link-ico" style="background:rgba(37,99,235,.12);color:#2563eb;"><i class="bi bi-play-btn-fill"></i></span>
+      <div class="min-w-0">
+        <div class="fw-bold small"><%= __('Watch & Cinema') %></div>
+        <div class="text-body-secondary" style="font-size:.77rem;"><%= __('Films, Watch Together sync & handouts') %></div>
+      </div>
+      <i class="bi bi-chevron-right ms-auto text-body-secondary"></i>
+    </a>
+  </div>
+
+  <% if (conversations.length > 0) { %>
+    <div class="hub-recent">
+      <div class="hub-recent-head"><%= __('Jump back in') %></div>
+      <% for (const c of conversations.slice(0, 5)) {
+           const last = c.lastMessage;
+           const mine = last && last.userId === user.id;
+      %>
+        <a href="/conversations/<%= c.id %>" class="conv-item">
+          <div class="conv-av">
+            <img src="<%= c.avatarUrl %>" alt="<%= c.title %>" loading="lazy">
+            <% if (c.isGroup) { %><span class="conv-grp"><i class="bi bi-people-fill"></i></span>
+            <% } else if (c.otherOnline) { %><span class="online-dot"></span><% } %>
+          </div>
+          <div class="min-w-0 flex-grow-1">
+            <div class="d-flex justify-content-between align-items-baseline gap-2">
+              <span class="conv-title text-truncate">
+                <%= c.title %>
+                <% if (c.streakCount > 0) { %><span class="fm-streak ms-1">🔥<%= c.streakCount %></span><% } %>
+              </span>
+              <small class="conv-time tabular-nums"><%= helpers.formatListTime(last ? last.createdAt : c.updatedAt) %></small>
+            </div>
+            <div class="conv-preview text-truncate">
+              <% if (!last) { %><span class="fst-italic"><%= __('No messages yet') %></span>
+              <% } else if (last.isDeleted) { %><span class="fst-italic"><%= __('This message was deleted') %></span>
+              <% } else { %><% if (mine) { %><span class="conv-you"><%= __('You') %>:</span><% } %><%= last.body ? last.body.slice(0, 72) : __('Attachment') %><% } %>
+            </div>
+          </div>
+          <% if (c.unreadCount > 0) { %><span class="badge rounded-pill bg-primary tabular-nums"><%= c.unreadCount %></span><% } %>
+        </a>
+      <% } %>
+    </div>
+  <% } %>
 </div>
 
 <!-- New Private Chat Modal -->
 <div class="modal fade" id="newChatModal" tabindex="-1" aria-hidden="true">
   <div class="modal-dialog modal-dialog-centered">
-    <div class="modal-content border-0 shadow">
+    <div class="modal-content shadow-lg rounded-4">
       <div class="modal-header border-bottom-0 pb-0">
         <h5 class="modal-title fw-bold"><i class="bi bi-chat-dots text-primary me-2"></i><%= __('Start New Chat') %></h5>
         <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
@@ -169,7 +276,7 @@
               <div class="text-center py-4 text-body-secondary">
                 <i class="bi bi-person-x fs-3 d-block mb-1 opacity-50"></i>
                 <p class="small mb-2"><%= __('Your contact list is empty. Add someone first.') %></p>
-                <a href="/contacts" class="btn btn-primary btn-sm rounded-pill"><i class="bi bi-person-plus me-1"></i><%= __('Add Contact') %></a>
+                <a href="/contacts" class="btn btn-primary btn-sm rounded-3"><i class="bi bi-person-plus me-1"></i><%= __('Add Contact') %></a>
               </div>
             <% } else { %>
               <% for (const u of contactUsers) { %>
@@ -181,7 +288,7 @@
                     <small class="text-body-secondary d-block text-truncate"><%= u.username ? '@' + u.username + ' · ' : '' %><%= helpers.maskPhone(u.phone) %></small>
                   </div>
                   <% if (existingPrivate[u.id]) { %>
-                    <span class="small text-body-secondary ms-auto"><%= __('Chat exists') %></span>
+                    <span class="small text-body-secondary ms-auto"><%= __('Open') %></span>
                   <% } else { %>
                     <i class="bi bi-check-circle-fill tick"></i>
                   <% } %>
@@ -202,7 +309,7 @@
 <!-- New Group Chat Modal -->
 <div class="modal fade" id="newGroupModal" tabindex="-1" aria-hidden="true">
   <div class="modal-dialog modal-dialog-centered">
-    <div class="modal-content border-0 shadow">
+    <div class="modal-content shadow-lg rounded-4">
       <div class="modal-header border-bottom-0 pb-0">
         <h5 class="modal-title fw-bold"><i class="bi bi-people-fill text-primary me-2"></i><%= __('New Group') %></h5>
         <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
@@ -216,7 +323,7 @@
             <input type="text" name="title" class="form-control" placeholder="e.g. Family Chat" maxlength="80" required>
           </div>
           <div class="mb-3">
-            <label class="form-label small fw-semibold">Description</label>
+            <label class="form-label small fw-semibold"><%= __('Description') %></label>
             <input type="text" name="description" class="form-control" placeholder="Optional group description" maxlength="200">
           </div>
           <label class="form-label small fw-semibold"><%= __('Select Members') %></label>

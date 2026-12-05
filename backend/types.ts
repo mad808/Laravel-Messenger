@@ -166,7 +166,10 @@ export interface Story {
   id: number;
   userId: number;
   mediaPath: string;
-  type: 'image' | 'video' | 'gif';
+  type: 'image' | 'video' | 'gif' | 'file';
+  fileName?: string | null;
+  mimeType?: string | null;
+  fileSize?: number | null;
   caption: string | null;
   isArchived?: boolean;
   likesUserIds?: number[];
@@ -186,8 +189,13 @@ export interface VideoPost {
   userId: number;
   title: string;
   description: string | null;
-  category: 'Film' | 'Reels' | 'Family' | 'Music' | 'Travel';
+  category: 'Film' | 'Reels' | 'Family' | 'Music' | 'Travel' | 'Documents';
   mediaPath: string | null;
+  fileName?: string | null;
+  fileSize?: number | null;
+  attachmentPath?: string | null;
+  attachmentName?: string | null;
+  attachmentSize?: number | null;
   posterTheme?: string;
   mimeType: string;
   durationSec: number;

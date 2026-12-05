@@ -31,7 +31,13 @@ import type {
   VideoPost,
 } from './types.js';
 
-export const ALLOWED_REACTION_EMOJIS = ['👍', '❤️', '🔥', '😂', '😮', '😢', '🎉', '🙏', '👏', '🥰', '💯', '🤩'];
+export const ALLOWED_REACTION_EMOJIS = [
+  '👍', '❤️', '🔥', '😂', '😮', '😢', '🎉', '🙏', '👏', '🥰', '💯', '🤩',
+  '😀', '😁', '🥹', '😍', '🥳', '😎', '🤔', '😅', '😭', '🤯', '😴', '🤗',
+  '🙌', '🤝', '🫶', '✌️', '👌', '💪', '👑', '💎', '✨', '⚡', '💫', '🌟',
+  '❤️‍🔥', '💖', '💙', '💜', '🤍', '🖤', '🌹', '🌸', '☀️', '🌙', '❄️', '☃️',
+  '🍿', '🎬', '🎧', '🎶', '📸', '🚀', '🏆', '🎁', '☕', '🍕', '🎂', '⚽',
+];
 
 export interface BuiltinGif {
   id: string;
@@ -851,7 +857,35 @@ class InMemoryStore {
       likesUserIds: [admin.id, user2.id],
       createdAt: hoursAgo(3),
     };
-    this.videos.push(v1, v2);
+    const v3: VideoPost = {
+      id: this.nextId('videos'),
+      userId: mod.id,
+      title: 'Midnight Lo-Fi Acoustic Session (Ambient Audio)',
+      description: 'Relaxing harmonic chords & slow night waves for studying, coding, or winding down.',
+      category: 'Music',
+      mediaPath: null,
+      posterTheme: 'aurora',
+      mimeType: 'canvas/film',
+      durationSec: 120,
+      viewsCount: 64,
+      likesUserIds: [admin.id, user1.id, user2.id, mod.id],
+      createdAt: hoursAgo(12),
+    };
+    const v4: VideoPost = {
+      id: this.nextId('videos'),
+      userId: user2.id,
+      title: 'Golden Sunset Over Kopetdag Mountains',
+      description: 'Wide-angle sunset timelapse reel captured after rainfall.',
+      category: 'Travel',
+      mediaPath: null,
+      posterTheme: 'sunset',
+      mimeType: 'canvas/film',
+      durationSec: 65,
+      viewsCount: 41,
+      likesUserIds: [user1.id, mod.id],
+      createdAt: hoursAgo(20),
+    };
+    this.videos.push(v1, v2, v3, v4);
     this.videoComments.push({
       id: this.nextId('videoComments'),
       videoId: v1.id,

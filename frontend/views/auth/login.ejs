@@ -1,28 +1,28 @@
-<%- include('../partials/auth-top', { heading: __('Login'), subheading: siteName }) %>
+<%- include('../partials/auth-top', { heading: __('Welcome back'), subheading: siteName }) %>
 
-<ul class="nav nav-pills nav-fill bg-body-tertiary p-1 rounded-3 mb-3" role="tablist">
+<ul class="nav auth-tabs mb-4" role="tablist">
   <li class="nav-item" role="presentation">
-    <button class="nav-link py-2 small fw-semibold <%= tab !== 'otp' ? 'active' : '' %>" id="tab-pw"
+    <button class="nav-link w-100 <%= tab !== 'otp' ? 'active' : '' %>" id="tab-pw"
             data-bs-toggle="pill" data-bs-target="#pane-pw" type="button" role="tab">
-      <i class="bi bi-key me-1"></i><%= __('Login with Password') %>
+      <i class="bi bi-key me-1"></i><%= __('Password') %>
     </button>
   </li>
   <li class="nav-item" role="presentation">
-    <button class="nav-link py-2 small fw-semibold <%= tab === 'otp' ? 'active' : '' %>" id="tab-otp"
+    <button class="nav-link w-100 <%= tab === 'otp' ? 'active' : '' %>" id="tab-otp"
             data-bs-toggle="pill" data-bs-target="#pane-otp" type="button" role="tab">
-      <i class="bi bi-shield-check me-1"></i><%= __('Login with OTP') %>
+      <i class="bi bi-shield-check me-1"></i><%= __('OTP Code') %>
     </button>
   </li>
 </ul>
 
 <div class="tab-content">
-  <!-- Way 1: Password Login -->
+  <!-- Password Login -->
   <div class="tab-pane fade <%= tab !== 'otp' ? 'show active' : '' %>" id="pane-pw" role="tabpanel">
     <form action="/login" method="POST">
       <input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <div class="mb-3">
-        <label class="form-label small fw-medium"><%= __('Phone Number') %></label>
-        <div class="input-group">
+        <label class="form-label auth-label"><%= __('Phone Number') %></label>
+        <div class="input-group auth-input-group">
           <span class="input-group-text"><i class="bi bi-telephone"></i></span>
           <input type="tel" name="phone" class="form-control" placeholder="+993 62 240774" value="<%= old.phone || '' %>" autocomplete="tel" required>
         </div>
@@ -30,13 +30,13 @@
 
       <div class="mb-3">
         <div class="d-flex justify-content-between align-items-center mb-1">
-          <label class="form-label small fw-medium mb-0"><%= __('Password') %></label>
-          <a href="/password/reset" class="text-decoration-none small"><%= __('Forgot Password?') %></a>
+          <label class="form-label auth-label mb-0"><%= __('Password') %></label>
+          <a href="/password/reset" class="text-decoration-none small fw-semibold"><%= __('Forgot Password?') %></a>
         </div>
-        <div class="input-group">
+        <div class="input-group auth-input-group">
           <span class="input-group-text"><i class="bi bi-lock"></i></span>
-          <input type="password" name="password" class="form-control" placeholder="••••••••" autocomplete="current-password" required>
-          <button type="button" class="btn btn-outline-secondary border-start-0 border-secondary-subtle" data-toggle-password tabindex="-1">
+          <input type="password" name="password" class="form-control has-trail" placeholder="••••••••" autocomplete="current-password" required>
+          <button type="button" class="btn btn-eye" data-toggle-password tabindex="-1" aria-label="Show password">
             <i class="bi bi-eye"></i>
           </button>
         </div>
@@ -44,19 +44,19 @@
 
       <%- include('../partials/captcha') %>
 
-      <button type="submit" class="btn btn-primary w-100 py-2 fw-semibold rounded-3">
-        <i class="bi bi-box-arrow-in-right me-1"></i><%= __('Login') %>
+      <button type="submit" class="btn auth-submit w-100 mt-1">
+        <%= __('Sign in') %> <i class="bi bi-arrow-right ms-1"></i>
       </button>
     </form>
   </div>
 
-  <!-- Way 2: OTP Login -->
+  <!-- OTP Login -->
   <div class="tab-pane fade <%= tab === 'otp' ? 'show active' : '' %>" id="pane-otp" role="tabpanel">
     <form action="/login/otp/send" method="POST">
       <input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <div class="mb-3">
-        <label class="form-label small fw-medium"><%= __('Phone Number') %></label>
-        <div class="input-group">
+        <label class="form-label auth-label"><%= __('Phone Number') %></label>
+        <div class="input-group auth-input-group">
           <span class="input-group-text"><i class="bi bi-telephone"></i></span>
           <input type="tel" name="phone" class="form-control" placeholder="+993 62 240774" value="<%= old.phone || '' %>" autocomplete="tel" required>
         </div>
@@ -64,7 +64,7 @@
 
       <%- include('../partials/captcha') %>
 
-      <button type="submit" class="btn btn-primary w-100 py-2 fw-semibold rounded-3">
+      <button type="submit" class="btn auth-submit w-100 mt-1">
         <i class="bi bi-send me-1"></i><%= __('Send OTP Code') %>
       </button>
     </form>
@@ -72,8 +72,8 @@
 </div>
 
 <div class="text-center mt-4 small">
-  <span class="text-muted"><%= __("Don't have an account?") %></span>
-  <a href="/register" class="text-decoration-none fw-semibold ms-1"><%= __('Register') %></a>
+  <span style="color:var(--auth-muted);"><%= __("Don't have an account?") %></span>
+  <a href="/register" class="text-decoration-none fw-bold ms-1"><%= __('Create account') %></a>
 </div>
 
 <%- include('../partials/auth-bottom') %>

@@ -1,17 +1,17 @@
-<%- include('../partials/auth-top', { heading: __('Create Account'), subheading: siteName }) %>
+<%- include('../partials/auth-top', { heading: __('Create account'), subheading: siteName }) %>
 
 <form action="/register/send-otp" method="POST">
   <input type="hidden" name="_csrf" value="<%= csrfToken %>">
   <div class="mb-3">
-    <label class="form-label small fw-medium"><%= __('Your Name') %></label>
-    <div class="input-group">
+    <label class="form-label auth-label"><%= __('Your Name') %></label>
+    <div class="input-group auth-input-group">
       <span class="input-group-text"><i class="bi bi-person"></i></span>
       <input type="text" name="name" class="form-control" placeholder="Eziz" value="<%= old.name || '' %>" maxlength="50" required autofocus>
     </div>
   </div>
   <div class="mb-3">
-    <label class="form-label small fw-medium"><%= __('Phone Number') %></label>
-    <div class="input-group">
+    <label class="form-label auth-label"><%= __('Phone Number') %></label>
+    <div class="input-group auth-input-group">
       <span class="input-group-text"><i class="bi bi-telephone"></i></span>
       <input type="tel" name="phone" class="form-control" placeholder="+993 6X XXXXXX" value="<%= old.phone || '' %>" required>
     </div>
@@ -19,14 +19,14 @@
 
   <%- include('../partials/captcha') %>
 
-  <button type="submit" class="btn btn-primary w-100 py-2 fw-semibold rounded-3">
-    <%= __('Send OTP Code') %>
+  <button type="submit" class="btn auth-submit w-100 mt-1">
+    <i class="bi bi-send me-1"></i><%= __('Send OTP Code') %>
   </button>
 </form>
 
 <div class="text-center mt-4 small">
-  <span class="text-muted"><%= __('Already have an account?') %></span>
-  <a href="/login" class="text-decoration-none fw-semibold ms-1"><%= __('Login') %></a>
+  <span style="color:var(--auth-muted);"><%= __('Already have an account?') %></span>
+  <a href="/login" class="text-decoration-none fw-bold ms-1"><%= __('Sign in') %></a>
 </div>
 
 <%- include('../partials/auth-bottom') %>

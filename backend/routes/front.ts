@@ -25,16 +25,9 @@ import type { Conversation, Message } from '../types.js';
 export const frontRouter = Router();
 
 const avatarUpload = createUploader('avatars', 8, ['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
-const storyUpload = createUploader('stories', 80, [
-  'image/jpeg',
-  'image/png',
-  'image/webp',
-  'image/gif',
-  'video/mp4',
-  'video/webm',
-]);
+const storyUpload = createUploader('stories', 500);
 const attachmentUpload = createUploader('attachments', 500);
-const videoUpload = createUploader('videos', 500, ['video/mp4', 'video/webm', 'video/quicktime']);
+const videoUpload = createUploader('videos', 500);
 const musicUpload = createUploader('music', 25, [
   'audio/mpeg',
   'audio/mp3',
@@ -45,7 +38,7 @@ const musicUpload = createUploader('music', 25, [
   'audio/webm',
 ]);
 
-function handleUpload(mw: ReturnType<typeof avatarUpload.single>) {
+function handleUpload(mw: ReturnType<typeof avatarUpload.single> | ReturnType<typeof avatarUpload.fields>) {
   return (req: Request, res: Response, next: NextFunction) => {
     mw(req, res, (err: unknown) => {
       if (err) {
@@ -60,8 +53,11 @@ function handleUpload(mw: ReturnType<typeof avatarUpload.single>) {
       }
       if (!verifyCsrfToken(req)) {
         if (req.file) removeUploadedFile(req.file.path);
+        if (req.files && !Array.isArray(req.files)) {
+          Object.values(req.files).flat().forEach((f) => removeUploadedFile(f.path));
+        }
         if (req.headers.accept?.includes('application/json') || req.xhr) {
-          res.status(419).json({ error: 'Invalid CSRF token.' });
+          res.status(419).json({ error: 'Invalid CSRF token. Please refresh and try again.' });
           return;
         }
         setFlash(req, 'error', 'Security token expired. Please try again.');
@@ -1027,6 +1023,11 @@ frontRouter.get('/stories', requireAuth, (req, res) => {
             id: s.id,
             type: s.type,
             src: storageUrl(s.mediaPath),
+            fileName: s.fileName || s.mediaPath.split('/').pop() || 'file',
+            mimeType: s.mimeType || '',
+            fileSize: s.fileSize || 0,
+            fileSizeFormatted: res.locals.helpers.formatFileSize(s.fileSize || 0),
+            fileBadge: res.locals.helpers.getFileBadgeInfo(s.fileName || s.mediaPath, s.mimeType),
             caption: s.caption || '',
             time: res.locals.helpers.diffForHumans(s.createdAt),
             left: res.locals.helpers.timeRemaining(s.expiresAt),
@@ -1048,6 +1049,9 @@ frontRouter.get('/stories', requireAuth, (req, res) => {
       id: s.id,
       type: s.type,
       src: storageUrl(s.mediaPath),
+      fileName: s.fileName || s.mediaPath.split('/').pop() || 'file',
+      fileSizeFormatted: res.locals.helpers.formatFileSize(s.fileSize || 0),
+      fileBadge: res.locals.helpers.getFileBadgeInfo(s.fileName || s.mediaPath, s.mimeType),
       caption: s.caption || '',
       isArchived: Boolean(s.isArchived),
       expired: s.expiresAt.getTime() <= now,
@@ -1089,9 +1093,13 @@ frontRouter.post('/stories', requireAuth, handleUpload(storyUpload.single('media
   }
 
   const mime = (req.file.mimetype || '').toLowerCase();
-  let type: 'image' | 'video' | 'gif' = 'image';
-  if (mime === 'image/gif') type = 'gif';
-  else if (mime.startsWith('video/')) type = 'video';
+  const origName = req.file.originalname || req.file.filename;
+  const ext = (origName.split('.').pop() || '').toLowerCase();
+  let type: 'image' | 'video' | 'gif' | 'file' = 'file';
+  if (mime === 'image/gif' || ext === 'gif') type = 'gif';
+  else if (['jpg', 'jpeg', 'png', 'webp', 'avif'].includes(ext) || (mime.startsWith('image/') && ext !== 'svg')) type = 'image';
+  else if (['mp4', 'webm', 'mov', 'm4v'].includes(ext) || mime.startsWith('video/')) type = 'video';
+  else type = 'file';
 
   const caption = String(req.body?.caption || '').trim().slice(0, 220) || null;
   const now = new Date();
@@ -1101,6 +1109,9 @@ frontRouter.post('/stories', requireAuth, handleUpload(storyUpload.single('media
     userId: meId,
     mediaPath: `stories/${req.file.filename}`,
     type,
+    fileName: origName,
+    mimeType: req.file.mimetype || 'application/octet-stream',
+    fileSize: req.file.size,
     caption,
     isArchived: false,
     likesUserIds: [],
@@ -1271,9 +1282,25 @@ frontRouter.get('/watch', requireAuth, (req, res) => {
             time: res.locals.helpers.diffForHumans(c.createdAt),
           };
         });
+      const isDocPost = Boolean(
+        v.mediaPath &&
+        !v.mimeType.startsWith('video/') &&
+        !v.mimeType.startsWith('image/') &&
+        !v.mimeType.startsWith('canvas/')
+      );
+      const isImagePost = Boolean(v.mediaPath && v.mimeType.startsWith('image/') && !(v.fileName || '').toLowerCase().endsWith('.svg'));
       return {
         ...v,
         mediaUrl: v.mediaPath ? storageUrl(v.mediaPath) : null,
+        isDocPost,
+        isImagePost,
+        fileName: v.fileName || (v.mediaPath ? v.mediaPath.split('/').pop() : null),
+        fileSizeFormatted: res.locals.helpers.formatFileSize(v.fileSize || 0),
+        fileBadge: res.locals.helpers.getFileBadgeInfo(v.fileName || v.mediaPath, v.mimeType),
+        attachmentUrl: v.attachmentPath ? storageUrl(v.attachmentPath) : null,
+        attachmentName: v.attachmentName || null,
+        attachmentSizeFormatted: res.locals.helpers.formatFileSize(v.attachmentSize || 0),
+        attachmentBadge: v.attachmentName ? res.locals.helpers.getFileBadgeInfo(v.attachmentName) : null,
         authorName: author?.name || 'User',
         authorAvatar: getUserAvatarUrl(meId, author),
         authorVerified: Boolean(author?.verified),
@@ -1295,41 +1322,66 @@ frontRouter.get('/watch', requireAuth, (req, res) => {
   });
 });
 
-frontRouter.post('/watch', requireAuth, handleUpload(videoUpload.single('video')), (req, res) => {
-  const meId = req.session.userId!;
-  if (!req.file) {
-    setFlash(req, 'error', 'Please choose an MP4, WebM, or MOV video file.');
-    return res.redirect('/watch');
-  }
-  const maxMb = store.getEffectiveMaxFileMb(meId);
-  if (req.file.size > maxMb * 1024 * 1024) {
-    removeUploadedFile(req.file.path);
-    setFlash(req, 'error', `Video exceeds your upload limit (${maxMb} MB).`);
-    return res.redirect('/watch');
-  }
-  const allowedCats = ['Film', 'Reels', 'Family', 'Music', 'Travel'] as const;
-  const catRaw = String(req.body?.category || 'Film');
-  const category = (allowedCats as readonly string[]).includes(catRaw) ? (catRaw as typeof allowedCats[number]) : 'Film';
-  const title = String(req.body?.title || 'Family Clip').trim().slice(0, 120);
-  const description = String(req.body?.description || '').trim().slice(0, 400) || null;
+frontRouter.post(
+  '/watch',
+  requireAuth,
+  handleUpload(
+    videoUpload.fields([
+      { name: 'video', maxCount: 1 },
+      { name: 'attachment', maxCount: 1 },
+    ])
+  ),
+  (req, res) => {
+    const meId = req.session.userId!;
+    const filesMap = (req.files && !Array.isArray(req.files) ? req.files : {}) as Record<string, Express.Multer.File[]>;
+    const mainFile = filesMap.video?.[0] || null;
+    const attachFile = filesMap.attachment?.[0] || null;
 
-  store.videos.push({
-    id: store.nextId('videos'),
-    userId: meId,
-    title,
-    description,
-    category,
-    mediaPath: `videos/${req.file.filename}`,
-    mimeType: req.file.mimetype,
-    durationSec: 60,
-    viewsCount: 0,
-    likesUserIds: [],
-    createdAt: new Date(),
-  });
+    if (!mainFile) {
+      if (attachFile) removeUploadedFile(attachFile.path);
+      setFlash(req, 'error', 'Please choose a video, image, or document file to publish.');
+      return res.redirect('/watch');
+    }
+    const maxMb = store.getEffectiveMaxFileMb(meId);
+    const totalSize = mainFile.size + (attachFile ? attachFile.size : 0);
+    if (totalSize > maxMb * 1024 * 1024) {
+      removeUploadedFile(mainFile.path);
+      if (attachFile) removeUploadedFile(attachFile.path);
+      setFlash(req, 'error', `Upload exceeds your plan limit (${maxMb} MB).`);
+      return res.redirect('/watch');
+    }
+    const allowedCats = ['Film', 'Reels', 'Family', 'Music', 'Travel', 'Documents'] as const;
+    const catRaw = String(req.body?.category || 'Film');
+    const isVideoOrImg = (mainFile.mimetype || '').startsWith('video/') || (mainFile.mimetype || '').startsWith('image/');
+    const category = (allowedCats as readonly string[]).includes(catRaw)
+      ? (catRaw as typeof allowedCats[number])
+      : (isVideoOrImg ? 'Film' : 'Documents');
+    const title = String(req.body?.title || mainFile.originalname || 'Shared Media').trim().slice(0, 120);
+    const description = String(req.body?.description || '').trim().slice(0, 600) || null;
 
-  setFlash(req, 'success', 'Video published to Watch & Cinema!');
-  res.redirect('/watch');
-});
+    store.videos.push({
+      id: store.nextId('videos'),
+      userId: meId,
+      title,
+      description,
+      category,
+      mediaPath: `videos/${mainFile.filename}`,
+      fileName: mainFile.originalname,
+      fileSize: mainFile.size,
+      attachmentPath: attachFile ? `videos/${attachFile.filename}` : null,
+      attachmentName: attachFile ? attachFile.originalname : null,
+      attachmentSize: attachFile ? attachFile.size : null,
+      mimeType: mainFile.mimetype || 'application/octet-stream',
+      durationSec: isVideoOrImg ? 60 : 0,
+      viewsCount: 0,
+      likesUserIds: [],
+      createdAt: new Date(),
+    });
+
+    setFlash(req, 'success', 'Published to Watch & Cinema!');
+    res.redirect('/watch');
+  }
+);
 
 frontRouter.post('/watch/:id/like', requireAuth, requireCsrf, (req, res) => {
   const meId = req.session.userId!;
@@ -1382,6 +1434,7 @@ frontRouter.post('/watch/:id/delete', requireAuth, requireCsrf, (req, res) => {
     return res.status(403).render('errors/403', { title: '403' });
   }
   if (store.videos[idx].mediaPath) removeUploadedFile(store.videos[idx].mediaPath);
+  if (store.videos[idx].attachmentPath) removeUploadedFile(store.videos[idx].attachmentPath);
   store.videos.splice(idx, 1);
   store.videoComments = store.videoComments.filter((c) => c.videoId !== id);
   setFlash(req, 'success', 'Video removed.');
